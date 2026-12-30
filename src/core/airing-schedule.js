@@ -264,9 +264,11 @@ export function mapAiringEvents(anime, result) {
     const keys = [e.providerKey, e.malKey].filter(Boolean);
     const season = (anime.seasons || []).find(
       (s) =>
-        (airingIdentities({ ...s, seasons: [] }).some((id) =>
-          keys.includes(id.provider + ':' + id.id),
-        ) ||
+        // Local airings have no provider keys. Keep their original season on refresh.
+        ((!keys.length && e.animeId === anime.id && e.seasonId && e.seasonId === s.id) ||
+          airingIdentities({ ...s, seasons: [] }).some((id) =>
+            keys.includes(id.provider + ':' + id.id),
+          ) ||
           (s.malId && keys.includes('mal:' + s.malId))) &&
         (!e.seasonNumber ||
           Number(

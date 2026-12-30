@@ -160,3 +160,15 @@ test('serialized AniList query has balanced selections and valid exact identity 
   expect(SCHEDULE_QUERY).toContain('airingSchedules(mediaId_in:$ids');
   expect(AIRING_QUERY).toContain('Media(id:$id,idMal:$idMal,type:ANIME)');
 });
+
+test('a local airing keeps its season through reconciliation without absorbing an unknown sequel', () => {
+  const anime = { id: 'manual', title: 'Historia', seasons: [{ id: 'part-0', title: 'Sezoni 1' }] };
+  const saved = { animeId: anime.id, seasonId: 'part-0', episode: 7, when: now };
+  const [mapped, sequel, other] = mapAiringEvents(anime, {
+    events: [saved, { ...saved, providerKey: 'anilist:300' }, { ...saved, animeId: 'other' }],
+  });
+  expect(mapped.seasonId).toBe('part-0');
+  expect(mergeAiringEvents([mapped, saved], now)).toHaveLength(1);
+  expect(sequel.seasonId).toBe('');
+  expect(other.seasonId).toBe('');
+});
