@@ -1607,3 +1607,9 @@
 .reading-stats {
   margin: 12px 0;
 }
+
+.reading-shelf .reading-more {
+  display: block;
+  margin: 18px auto;
+  min-height: 44px;
+}

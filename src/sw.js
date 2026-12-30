@@ -18,6 +18,15 @@ return cacheName;
 }
 const cacheName=precacheAndRoute(self.__WB_MANIFEST);
 
+// Public catalogue artwork only. Let the browser reuse its HTTP cache on
+// normal visits, without storing opaque responses or signed links in the app.
+registerRoute(
+  ({request,url})=>request.destination==='image' && request.cache==='default' &&
+    url.protocol==='https:' && !url.search && !url.port &&
+    /^(?:s4\.anilist\.co\/file\/anilistcdn\/media\/manga\/cover\/|uploads\.mangadex\.org\/covers\/|temp\.compsci88\.com\/cover\/|cdn\.myanimelist\.net\/images\/manga\/)/.test(url.hostname+url.pathname),
+  ({request})=>fetch(request,{cache:'force-cache'})
+);
+
 // Keep public hashed assets for older open tabs after another tab updates.
 registerRoute(
   ({request,url})=>url.origin===self.location.origin && ['script','style'].includes(request.destination) && /^\/assets\/[^/]+\.[\w-]+\.(?:js|css)$/.test(url.pathname),

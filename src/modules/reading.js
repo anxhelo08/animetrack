@@ -57,6 +57,11 @@ export function createReading(ctx) {
     renderedView = '',
     lastMarkup = '',
     libraryCards = new Map(),
+    libraryView,
+    libraryScroll = 0,
+    libraryFrame,
+    shelfSize = { manga: 18, manhwa: 18 },
+    cardIndex,
     eventId = '',
     results = [],
     busy = false,
@@ -99,6 +104,13 @@ export function createReading(ctx) {
     owner = next;
     lastMarkup = '';
     libraryCards.clear();
+    libraryView = undefined;
+    libraryScroll = 0;
+    shelfSize = { manga: 18, manhwa: 18 };
+    renderedView = '';
+    root?.replaceChildren();
+    cardIndex = undefined;
+    sort = 'updated';
     clearTimeout(autoTimer);
     autoController?.abort();
     refreshing.clear();
@@ -145,16 +157,17 @@ export function createReading(ctx) {
   }
   function readingQueue() {
     const row = scopedRows()
-      .filter((item) => item.status === 'reading' && nextChapter(item))
-      .sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)))[0];
+      .filter((item) => item.status === 'reading')
+      .sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)))
+      .find((item) => nextChapter(item));
     if (!row || query || status !== 'all') return '';
     return `<section class="reading-resume" aria-label="Vazhdo leximin"><div class="reading-resume-art">${image(row)}</div><div><h3>Vazhdo leximin</h3><strong>${esc(row.title)}</strong><p>Kapitulli i radhës: ${nextChapter(row)}${row.totalChapters ? ' nga ' + row.totalChapters : ''}</p></div><div class="reading-resume-actions">${sourceAction(row)}${button('detail', 'Hap kapitujt', row.id, 'ghost')}</div></section>`;
   }
-  function card(row) {
-    const tracked = saved(row.id),
+  function card(row, index) {
+    const tracked = cardIndex.get(row.id),
       progress = tracked?.chaptersRead.length || 0,
       recent = (tracked?.chapterReleases || []).filter((entry) => isNewRelease(entry.date));
-    return `<article class="reading-card" data-reading-title="${esc(row.id)}"><button type="button" class="reading-cover" data-reading-action="detail" data-id="${esc(row.id)}" aria-label="Hap ${esc(row.title)}">${image(row, !!tracked)}<span class="reading-kind">${label(row)}</span>${recent.length ? `<span class="reading-new-badge">NEW · ${new Set(recent.map((entry) => entry.chapter)).size} kapituj</span>` : ''}</button><div class="reading-card-body"><small>${row.year || 'Viti i panjohur'}${row.communityScore ? ' · ★ ' + row.communityScore.toFixed(1) : ''}</small><button type="button" class="reading-card-title" data-reading-action="detail" data-id="${esc(row.id)}">${esc(row.title)}</button>${tracked ? `<p>${READING_STATUS[tracked.status]}${tracked.favorite ? ' · ♥' : ''}</p><div class="reading-card-progress"><strong>${progress}</strong> <span>${row.totalChapters ? 'nga ' + row.totalChapters + (row.publicationStatus === 'RELEASING' ? ' publikuar' : ' kapituj') : 'kapituj të lexuar'}</span></div>${row.totalChapters ? '' : '<p class="reading-total-pending">Totali ende i pakonfirmuar</p>'}<div class="reading-card-actions">${button('detail', 'Detaje', row.id)}${button('next', 'Vazhdo', row.id, 'primary', nextChapter(tracked) ? '' : 'disabled')}</div>` : `<p>${esc(row.recommendationReason || row.genres || 'Zbulo historinë')}</p><p class="reading-catalog-chapters">${row.totalChapters ? row.totalChapters + ' kapituj · ' + esc(row.chapterSource || 'Katalogu') : 'Kapitujt kontrollohen te Detajet'}</p>${button('add', '+ Në listën time', row.id, 'primary')}`}${sourceAction(row)}</div></article>`;
+    return `<article class="reading-card" data-reading-title="${esc(row.id)}"><button type="button" class="reading-cover" data-reading-action="detail" data-id="${esc(row.id)}" aria-label="Hap ${esc(row.title)}">${image(row, !!tracked && index < (phone.matches ? 3 : 6))}<span class="reading-kind">${label(row)}</span>${recent.length ? `<span class="reading-new-badge">NEW · ${new Set(recent.map((entry) => entry.chapter)).size} kapituj</span>` : ''}</button><div class="reading-card-body"><small>${row.year || 'Viti i panjohur'}${row.communityScore ? ' · ★ ' + row.communityScore.toFixed(1) : ''}</small><button type="button" class="reading-card-title" data-reading-action="detail" data-id="${esc(row.id)}">${esc(row.title)}</button>${tracked ? `<p>${READING_STATUS[tracked.status]}${tracked.favorite ? ' · ♥' : ''}</p><div class="reading-card-progress"><strong>${progress}</strong> <span>${row.totalChapters ? 'nga ' + row.totalChapters + (row.publicationStatus === 'RELEASING' ? ' publikuar' : ' kapituj') : 'kapituj të lexuar'}</span></div>${row.totalChapters ? '' : '<p class="reading-total-pending">Totali ende i pakonfirmuar</p>'}<div class="reading-card-actions">${button('detail', 'Detaje', row.id)}${button('next', 'Vazhdo', row.id, 'primary', nextChapter(tracked) ? '' : 'disabled')}</div>` : `<p>${esc(row.recommendationReason || row.genres || 'Zbulo historinë')}</p><p class="reading-catalog-chapters">${row.totalChapters ? row.totalChapters + ' kapituj · ' + esc(row.chapterSource || 'Katalogu') : 'Kapitujt kontrollohen te Detajet'}</p>${button('add', '+ Në listën time', row.id, 'primary')}`}${sourceAction(row)}</div></article>`;
   }
   function stats() {
     const all = scopedRows(),
@@ -255,7 +268,7 @@ export function createReading(ctx) {
             .map((type) => {
               const group = list.filter((row) => row.kind === type);
               return group.length
-                ? `<section class="reading-shelf"><div class="reading-shelf-heading"><h3>${type === 'manhwa' ? 'Manhwa' : 'Manga'}</h3><span>${group.length} tituj</span></div><div class="reading-grid">${group.map(card).join('')}</div></section>`
+                ? `<section class="reading-shelf" data-shelf="${type}"><div class="reading-shelf-heading"><h3>${type === 'manhwa' ? 'Manhwa' : 'Manga'}</h3><span>${group.length} tituj</span></div><div class="reading-grid">${group.slice(0, shelfSize[type]).map(card).join('')}</div>${group.length > shelfSize[type] ? button('more-shelf', 'Shfaq më shumë · ' + (group.length - shelfSize[type]) + ' të tjera', type, 'ghost reading-more') : ''}</section>`
                 : '';
             })
             .join('')
@@ -489,6 +502,23 @@ export function createReading(ctx) {
       document.activeElement.id !== 'reading-query'
     )
       return;
+    const view = editing ? 'editor' : selected ? 'detail-' + selected : tab;
+    const stable = renderedView === view;
+    const revision = ctx.revision?.();
+    const sourceRows = ctx.state().readingLibrary;
+    const minute = Math.floor(Date.now() / 60000);
+    // A committed, unchanged shelf needs no sorting, sanitizing or DOM traversal.
+    if (
+      !force &&
+      stable &&
+      view === 'library' &&
+      revision != null &&
+      libraryView?.revision === revision &&
+      libraryView.sourceRows === sourceRows &&
+      libraryView.minute === minute &&
+      libraryView.mobile === phone.matches
+    )
+      return;
     const input = root.querySelector('#reading-query'),
       focused = input === document.activeElement,
       caret = input?.selectionStart;
@@ -507,8 +537,6 @@ export function createReading(ctx) {
       badge.textContent = newCount ? 'NEW · ' + newCount : '';
       badge.hidden = !newCount;
     }
-    const view = editing ? 'editor' : selected ? 'detail-' + selected : tab;
-    const stable = renderedView === view;
     const disclosureStates = stable
       ? [...root.querySelectorAll('.reading-manage, .reading-synopsis')].map((node) => node.open)
       : [];
@@ -517,23 +545,46 @@ export function createReading(ctx) {
     const chapterInput = stable ? root.querySelector('#reading-chapter-query') : null;
     const chapterFocused = chapterInput === document.activeElement;
     const chapterCaret = chapterInput?.selectionStart;
-    const container = document.createElement('div');
+    cardIndex = new Map(rows().map((row) => [row.id, row]));
     const markup = `<div class="reading-hero ${tab === 'library' || selected ? 'reading-hero-compact' : ''}"><div><h2>Manga &amp; Manhwa</h2></div></div>${navigation()}<div id="reading-content">${removedId ? `<div class="reading-removed" role="status"><span>Titulli u hoq nga biblioteka.</span>${button('restore', 'Rikthe', removedId)}</div>` : ''}${editing ? editor(saved(selected)) : selected ? detail(find(selected)) : tab === 'library' ? library() : ['discover', 'latest', 'recommendations'].includes(tab) ? discover() : tab === 'calendar' ? calendar() : tab === 'collections' ? workspace.collections() : tab === 'statistics' ? workspace.statistics() : tab === 'integration' ? workspace.integration() : tab === 'releases' ? releases() : activity()}</div>`;
     root.classList.toggle(
       'reading-density-compact',
       ctx.state().preferences?.readingDensity === 'compact',
     );
-    if (!force && stable && markup === lastMarkup) return;
+    const visibleIds = cardIndex;
+    cardIndex = undefined;
+    for (const id of libraryCards.keys()) if (!visibleIds.has(id)) libraryCards.delete(id);
+    if (view === 'library') {
+      if (libraryView?.markup === markup) {
+        Object.assign(libraryView, { revision, sourceRows, minute, mobile: phone.matches });
+        if (!stable) {
+          root.replaceChildren(...libraryView.nodes);
+          root.classList.remove('reading-detail-active');
+          lastMarkup = markup;
+          renderedView = view;
+          focusAfter = '';
+          restoreLibraryScroll();
+        }
+        return;
+      }
+    } else if (!force && stable && markup === lastMarkup) return;
+    if (renderedView === 'library' && view !== 'library') {
+      if (active) libraryScroll = window.scrollY;
+      if (active && (editing || selected)) window.scrollTo({ top: 0, behavior: 'instant' });
+      // Keep the original input, covers and controls together while viewing details.
+      root.replaceChildren();
+    }
     lastMarkup = markup;
-    window.ATHTML.renderHTML(container, markup);
+    // Template contents are inert: replaced images cannot start a second request.
+    const template = document.createElement('template');
+    window.ATHTML.renderHTML(template, markup);
+    const container = template.content;
     container
       .querySelectorAll('.reading-source-action, .reading-source-directory')
       .forEach((link) => {
         link.target = '_blank';
         link.rel = 'noopener noreferrer';
       });
-    const visibleIds = new Set(rows().map((row) => row.id));
-    for (const id of libraryCards.keys()) if (!visibleIds.has(id)) libraryCards.delete(id);
     const cards = new Map(
       [...root.querySelectorAll('[data-reading-title]')].map((node) => [
         node.dataset.readingTitle,
@@ -542,16 +593,18 @@ export function createReading(ctx) {
     );
     for (const node of container.querySelectorAll('[data-reading-title]')) {
       const id = node.dataset.readingTitle;
-      const previous = cards.get(id) || libraryCards.get(id);
+      const previous = cards.get(id) || (view === 'library' ? libraryCards.get(id) : null);
       if (previous?.outerHTML === node.outerHTML) {
         node.replaceWith(previous);
-        if (visibleIds.has(id)) libraryCards.set(id, previous);
+        if (view === 'library' && visibleIds.has(id)) libraryCards.set(id, previous);
       } else {
         const oldImage = previous?.querySelector('.reading-cover img');
         const newImage = node.querySelector('.reading-cover img');
-        if (oldImage && newImage && oldImage.outerHTML === newImage.outerHTML)
+        if (oldImage && newImage && oldImage.getAttribute('src') === newImage.getAttribute('src')) {
+          oldImage.loading = newImage.getAttribute('loading');
           newImage.replaceWith(oldImage);
-        if (visibleIds.has(id)) libraryCards.set(id, node);
+        }
+        if (view === 'library' && visibleIds.has(id)) libraryCards.set(id, node);
       }
     }
     container.querySelectorAll('.reading-manage, .reading-synopsis').forEach((node, index) => {
@@ -578,6 +631,17 @@ export function createReading(ctx) {
       hero.replaceChildren(...freshHero.childNodes);
     }
     paintDetailTabs();
+    if (view === 'library') {
+      libraryView = {
+        markup,
+        nodes: [...root.childNodes],
+        revision,
+        sourceRows,
+        minute,
+        mobile: phone.matches,
+      };
+      if (!stable && active) restoreLibraryScroll();
+    }
     renderedView = view;
     root.classList.toggle('reading-detail-active', !!selected || editing);
     if (chapterFocused) {
@@ -594,6 +658,13 @@ export function createReading(ctx) {
       root.querySelector(focusAfter)?.focus({ preventScroll: true });
       focusAfter = '';
     }
+  }
+  function restoreLibraryScroll() {
+    window.cancelAnimationFrame?.(libraryFrame);
+    libraryFrame = window.requestAnimationFrame?.(() => {
+      if (active && renderedView === 'library')
+        window.scrollTo({ top: libraryScroll, behavior: 'instant' });
+    });
   }
   function paintRelations() {
     const old = root.querySelector('.reading-related');
@@ -692,7 +763,7 @@ export function createReading(ctx) {
     if (autoController && !autoController.signal.aborted) return;
     const token = new AbortController();
     autoController = token;
-    await workspace.refreshBackground();
+    await workspace.refreshBackground(force);
     if (!active || document.hidden || token.signal.aborted) {
       if (autoController === token) autoController = null;
       return;
@@ -786,6 +857,11 @@ export function createReading(ctx) {
     }
   }
   function switchTab(next) {
+    if (next === 'library' && tab === 'library' && !editing) {
+      selected = eventId = '';
+      render(false);
+      return;
+    }
     cancel();
     tab = next;
     selected = '';
@@ -820,6 +896,16 @@ export function createReading(ctx) {
           root.querySelector('#reading-copy-status').textContent =
             'Kopjimi nuk u arrit. Titulli: ' + item.title;
       }
+      return;
+    }
+    if (op === 'more-shelf' && (id === 'manga' || id === 'manhwa')) {
+      const start = shelfSize[id];
+      shelfSize[id] += 18;
+      render();
+      root
+        .querySelector(`[data-shelf="${id}"] .reading-grid`)
+        ?.children[start]?.querySelector('button')
+        ?.focus();
       return;
     }
     if (op === 'quick-status') {
@@ -947,7 +1033,10 @@ export function createReading(ctx) {
       }
       render();
       if (selected) root.querySelector('#reading-detail-title')?.focus();
-      else root.querySelector(`[data-reading-action="detail"][data-id="${returnId}"]`)?.focus();
+      else
+        [...root.querySelectorAll('[data-reading-action="detail"]')]
+          .find((node) => node.dataset.id === returnId)
+          ?.focus({ preventScroll: true });
       return;
     }
     if (op === 'manual') {
@@ -1433,6 +1522,10 @@ export function createReading(ctx) {
   function open(name) {
     if (name !== 'reading') return false;
     resetOwner();
+    if (active && !root.classList.contains('hidden')) {
+      render(false);
+      return true;
+    }
     active = true;
     root.classList.remove('hidden');
     document.body.classList.add('reading-active');
@@ -1449,10 +1542,13 @@ export function createReading(ctx) {
     render(false);
     clearTimeout(autoTimer);
     autoTimer = setTimeout(() => void autoCheck(), 1200);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (renderedView === 'library') restoreLibraryScroll();
+    else window.scrollTo({ top: 0, behavior: 'instant' });
     return true;
   }
   function hide() {
+    if (active && renderedView === 'library') libraryScroll = window.scrollY;
+    window.cancelAnimationFrame?.(libraryFrame);
     active = false;
     clearTimeout(autoTimer);
     autoController?.abort();
@@ -1465,7 +1561,10 @@ export function createReading(ctx) {
     open,
     hide,
     render,
-    prepare: () => render(false, true),
+    prepare: () => {
+      resetOwner();
+      if (!active && !editing && !selected && tab === 'library') render(false, true);
+    },
     switchTab,
     refreshBackground: workspace.refreshBackground,
   };

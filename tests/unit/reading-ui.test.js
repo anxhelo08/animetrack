@@ -332,3 +332,34 @@ it('prepares hidden library cards and eagerly requests their covers before reope
   expect(card.textContent).toContain('12');
   reading.hide();
 });
+
+it('limits each shelf while searching all saved titles and keeping the same controls on return', () => {
+  const { reading, state } = fixture(true, () => '/icon.svg');
+  state.readingLibrary = normalizeReadingLibrary(
+    Array.from({ length: 90 }, (_, i) => ({
+      id: 'reading-' + i,
+      title: 'Book ' + i,
+      kind: 'manga',
+      status: 'planning',
+    })),
+  );
+  reading.render();
+  const cards = () => document.querySelectorAll('.reading-card');
+  expect(cards()).toHaveLength(18);
+  expect(document.querySelectorAll('.reading-card img[loading="eager"]')).toHaveLength(6);
+  document.querySelector('[data-reading-action="more-shelf"]').click();
+  expect(cards()).toHaveLength(36);
+  const query = document.querySelector('#reading-query');
+  query.value = 'Book 89';
+  query.dispatchEvent(new Event('input', { bubbles: true }));
+  expect(cards()).toHaveLength(1);
+  const shelf = document.querySelector('.reading-library-shelves');
+  const image = shelf.querySelector('img');
+  shelf.querySelector('button').click();
+  document.querySelector('[data-reading-action="back"]').click();
+  expect(document.querySelector('.reading-library-shelves')).toBe(shelf);
+  expect(document.querySelector('#reading-query')).toBe(query);
+  expect(shelf.querySelector('img')).toBe(image);
+  expect(query.value).toBe('Book 89');
+  reading.hide();
+});

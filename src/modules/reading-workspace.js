@@ -295,7 +295,7 @@ export function createReadingWorkspace(ctx, render) {
       }
     }
   }
-  const refreshBackground = () => refreshReadingChecks(ctx, render);
+  const refreshBackground = (force = false) => refreshReadingChecks(ctx, render, force);
   function mount(root) {
     root.addEventListener('submit', (event) => {
       const form = event.target;
@@ -331,7 +331,7 @@ export function createReadingWorkspace(ctx, render) {
     root.addEventListener('change', (event) => {
       if (event.target.id === 'reading-notifications') {
         prefs((p) => (p.readingNotifications = event.target.checked));
-        void refreshBackground();
+        void refreshBackground(true);
         return;
       }
       const item = event.target.dataset.readingCollectionItem;

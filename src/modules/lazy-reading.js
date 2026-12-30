@@ -22,7 +22,7 @@ export function createLazyReading(
     return reading;
   });
   async function prepare() {
-    if (!host || window.matchMedia?.('(max-width:760px), (max-width:960px) and (max-height:500px)').matches) return;
+    if (!host || active || (!instance && window.navigator?.connection?.saveData)) return;
     if (!(ctx.state().readingLibrary || []).some((row) => !row.deletedAt)) return;
     try {
       const reading = await load();
@@ -151,9 +151,10 @@ export function createLazyReading(
     hide,
     render: (...args) => instance?.render(...args),
     refreshBackground: async () => {
-      await prepare();
+      const warm = prepare();
       await (instance ? instance.refreshBackground() : refreshReadingChecks(ctx));
-      await prepare();
+      await warm;
+      instance?.prepare?.();
     },
     prepare,
   };

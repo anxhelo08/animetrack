@@ -2,10 +2,8 @@ import { test, expect } from '@playwright/test';
 import { openFixture } from '../fixtures/browser-app.js';
 import { normalizeReadingLibrary } from '../../src/core/reading-model.js';
 
-test('desktop reading covers finish loading before the library is opened', async ({
-  page,
-}, info) => {
-  test.skip(info.project.name.startsWith('iphone'), 'Reading remains desktop only');
+test('saved reading covers finish loading before the library is opened', async ({ page }, info) => {
+  const phone = info.project.name.startsWith('iphone');
   const cover = 'https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/preload-test.jpg';
   const readingLibrary = normalizeReadingLibrary([
     {
@@ -36,7 +34,10 @@ test('desktop reading covers finish loading before the library is opened', async
   await page.evaluate(() => {
     window.__preparedCover = document.querySelector('#reading-view .reading-cover img');
   });
-  await page.locator('#pro-nav-reading').click();
+  if (phone) {
+    await page.locator('[data-mobile-nav="library"]').click();
+    await page.locator('#library-view [data-pro-page="reading"]').click();
+  } else await page.locator('#pro-nav-reading').click();
   await expect(page.locator('#reading-view')).toBeVisible();
   expect(
     await page.evaluate(

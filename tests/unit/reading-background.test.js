@@ -84,3 +84,38 @@ it('does not query release checks when the reading library is empty', async () =
   await refreshReadingChecks(ctx);
   expect(from).not.toHaveBeenCalled();
 });
+
+it('coalesces rapid opens and allows manual refresh or another account immediately', async () => {
+  const { ctx, query, setOwner } = fixture();
+  await Promise.all([refreshReadingChecks(ctx), refreshReadingChecks(ctx)]);
+  await refreshReadingChecks(ctx);
+  expect(query.limit).toHaveBeenCalledTimes(1);
+  await refreshReadingChecks(ctx, undefined, true);
+  setOwner('second');
+  await refreshReadingChecks(ctx);
+  expect(query.limit).toHaveBeenCalledTimes(3);
+  expect(query.eq).toHaveBeenLastCalledWith('user_id', 'second');
+});
+
+it('does not suppress retry after failed checks or failed persistence', async () => {
+  const { ctx, query } = fixture(false);
+  query.limit.mockResolvedValueOnce({ error: 'offline' });
+  await refreshReadingChecks(ctx);
+  await refreshReadingChecks(ctx);
+  await refreshReadingChecks(ctx);
+  expect(query.limit).toHaveBeenCalledTimes(3);
+});
+
+it('keeps the original shelf intact when a save throws and allows an immediate retry', async () => {
+  const { ctx, state, query } = fixture();
+  const original = state.readingLibrary;
+  ctx.save.mockImplementationOnce(() => {
+    throw new Error('storage full');
+  });
+  await refreshReadingChecks(ctx);
+  expect(state.readingLibrary).toBe(original);
+  expect(original[0].totalChapters).toBe(10);
+  await refreshReadingChecks(ctx);
+  expect(query.limit).toHaveBeenCalledTimes(2);
+  expect(state.readingLibrary[0].totalChapters).toBe(12);
+});
