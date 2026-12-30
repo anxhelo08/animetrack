@@ -671,7 +671,7 @@ export function createMobilePresentation(ctx) {
     if (favoritePanel && activityPanel) {
       const main = document.createElement('div');
       main.className = 'mobile-profile-main';
-      nav.after(main);
+      (document.querySelector('.profile-trend') || nav).after(main);
       main.append(favoritePanel, activityPanel);
       const recent = activityPanel.querySelector('.at-profile-recent');
       const heading = recent?.previousElementSibling;
@@ -766,7 +766,7 @@ export function createMobilePresentation(ctx) {
     }
     if (document.body.dataset.mobilePage !== page) document.body.dataset.mobilePage = page;
     refresh();
-    if (phone.matches && changed && !(next === 'home' && focusHome)) {
+    if (phone.matches && changed && next !== 'reading' && !(next === 'home' && focusHome)) {
       restoringScroll = true;
       cancelAnimationFrame(focusFrame);
       focusFrame = requestAnimationFrame(() => {

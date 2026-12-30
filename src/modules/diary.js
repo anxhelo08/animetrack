@@ -3,6 +3,7 @@
    sync, statistics and backups keep one source of truth. */
 window.ATDiary132=function ATDiary132(ctx){
  const esc=ctx.esc,state=()=>ctx.state(),DAY=86400000;
+ let range='all',from='',until='';
  let query='',media='all',kind='all',month='all',detailFilter='all',order='newest',editing=null,searchTimer=null;
  const pageSize=16,offset={dated:0,undated:0};
  const dateFormat=opts=>new Intl.DateTimeFormat('sq-AL',opts).format;
@@ -10,6 +11,7 @@ window.ATDiary132=function ATDiary132(ctx){
  let cached,owner=ctx.user?.()?.id;
  function reset(){
   clearTimeout(searchTimer);
+  range='all';from=until='';
   query='';media=kind=month=detailFilter='all';order='newest';
   offset.dated=offset.undated=0;
   cached=null;
@@ -83,16 +85,41 @@ window.ATDiary132=function ATDiary132(ctx){
   return out;
  }
  function undatedHTML(rows){
-  if(month!=='all'||kind==='rewatch'||detailFilter!=='all')return'';
+  if(range!=='all'||month!=='all'||kind==='rewatch'||detailFilter!=='all')return'';
   const q=query.trim().toLocaleLowerCase(),visible=rows.filter(e=>(media==='all'||media===e.media)&&(!q||[e.anime.title,e.season.title,e.season.subtitle].some(v=>String(v||'').toLocaleLowerCase().includes(q))));
   if(!visible.length)return'';
   const {items,controls}=pageRows(visible,'undated');
   return '<section class="at132-undated"><h3>Episode të para pa datë të regjistruar</h3><p>Progresi yt është ruajtur. Këto shikime nuk kanë datë në historik dhe nuk përfshihen në statistikat ditore.</p>'+controls+items.map(e=>'<button type="button" class="at132-undated-row" data-pro-action="diary-open-undated" data-id="'+esc(JSON.stringify([e.anime.id,e.season.id,e.episodes.at(-1)]))+'"><strong>'+esc(e.anime.title)+'</strong><span>'+esc(episodeLabel(e.anime,e.season,e.episodes))+' · I PARË</span></button>').join('')+controls+'</section>';
  }
+ function bounds(period=range){
+  if(period==='custom')return [from,until];
+  if(!['1','7','30','90'].includes(period))return ['',''];
+  const start=new Date(),end=localDay(start);
+  start.setDate(start.getDate()+1-Number(period));
+  return [localDay(start),end];
+ }
+ function selectRange(id){
+  if(!['all','1','7','30','90'].includes(id))return;
+  clearTimeout(searchTimer);
+  range=id; month='all';from=until='';
+  offset.dated=offset.undated=0;
+  cached=null;
+ }
+ function exportRows(){
+  checkOwner();
+  const rows=filterEntries().map(e=>({title:e.anime.title,season:e.season?.title,episodes:e.episodes,
+    date:e.date,media:e.media,kind:e.kind,rating:e.rating,note:e.note}));
+  if(!rows.length)return;
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(rows,null,2)],{type:'application/json'}));
+  a.download='AnimeTrack-Aktiviteti-'+localDay(Date.now())+'.json';
+  a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000);
+ }
  function filterEntries(rows=historyEntries(),opts={}){
   const q=String(opts.query??query).trim().toLocaleLowerCase(),m=opts.media??media,k=opts.kind??kind,mo=opts.month??month;
   const detail=opts.detailFilter??detailFilter;
-  const filtered=rows.filter(e=>(detail==='all'||detail==='notes'&&!!e.note.trim()||detail==='rated'&&e.rating!=null||detail==='unrated'&&e.rating==null)&&(m==='all'||e.media===m)&&(k==='all'||e.kind===k)&&(mo==='all'||localMonth(e.at)===mo)&&(!q||[e.anime?.title,e.season?.title,e.season?.subtitle,e.label,e.note].some(v=>String(v||'').toLocaleLowerCase().includes(q))));
+  const [start,end]=bounds(opts.range);
+  const filtered=rows.filter(e=>(!start||localDay(e.at)>=start)&&(!end||localDay(e.at)<=end)&&(detail==='all'||detail==='notes'&&!!e.note.trim()||detail==='rated'&&e.rating!=null||detail==='unrated'&&e.rating==null)&&(m==='all'||e.media===m)&&(k==='all'||e.kind===k)&&(mo==='all'||localMonth(e.at)===mo)&&(!q||[e.anime?.title,e.season?.title,e.season?.subtitle,e.label,e.note].some(v=>String(v||'').toLocaleLowerCase().includes(q))));
   return (opts.order??order)==='oldest'?filtered.slice().sort((a,b)=>a.at-b.at):filtered;
  }
  function summary(rows=historyEntries(),clock=Date.now()){
@@ -124,7 +151,14 @@ window.ATDiary132=function ATDiary132(ctx){
   for(const e of items){const key=localDay(e.at),arr=groups.get(key)||[];arr.push(e);groups.set(key,arr)}
   for(const e of rows){const key=localDay(e.at);if(groups.has(key))units.set(key,(units.get(key)||0)+e.units)}
   const timeline=[...groups.entries()].map(([key,list])=>'<section class="at132-day"><header><div><span>'+esc(dayLabel(key))+'</span><small>'+units.get(key)+' shikime</small></div><time>'+esc(key)+'</time></header><div class="at132-day-list">'+list.map(e=>{const poster=ctx.poster(e.anime?.cover||''),rating=e.rating!=null?'★ '+e.rating.toFixed(1):'Pa notë',tag=e.kind==='rewatch'?'Rishikim':e.media==='movie'?'Film':'Shikimi i parë';return'<article class="at132-entry"><button type="button" class="at132-poster" aria-label="Hap '+esc(e.anime?.title||'shikimin')+'" data-pro-action="diary-open" data-id="'+esc(e.id)+'">'+(poster?'<img src="'+esc(poster)+'" alt="" loading="lazy" referrerpolicy="no-referrer">':'<span>✦</span>')+'</button><div class="at132-entry-copy"><div class="at132-entry-top"><span class="at132-tag">'+esc(tag)+'</span><time>'+esc(timeLabel(e.at))+'</time></div><button type="button" class="at132-title" data-pro-action="diary-open" data-id="'+esc(e.id)+'">'+esc(e.anime?.title||'Titull i hequr')+' <span>›</span></button><strong>'+esc(e.label)+'</strong>'+(e.note?'<p>'+esc(e.note)+'</p>':'<p class="at132-muted">Pa shënim për këtë shikim.</p>')+'</div><div class="at132-entry-side"><b>'+esc(rating)+'</b><small>'+e.units+(e.media==='movie'?' film':' ep.')+'</small><button type="button" class="ghost" data-pro-action="diary-edit" data-id="'+esc(e.id)+'">✎ Edito</button></div></article>'}).join('')+'</div></section>').join('');
-  const html='<section class="at132-diary"><header class="at132-heading"><h2>Aktiviteti yt</h2><p>Historiku, shënimet dhe vlerësimet e tua private.</p></header><details id="diary-filters" '+(filtersOpen?'open':'')+'><summary>Kërko dhe filtro</summary><div class="at132-controls"><label class="at132-search">⌕ <input id="at132-diary-search" aria-label="Kërko titull ose shënim" value="'+esc(query)+'" placeholder="Kërko titull ose shënim…" autocomplete="off"></label><label>Media<select id="at132-diary-media"><option value="all" '+(media==='all'?'selected':'')+'>Të gjitha</option><option value="anime" '+(media==='anime'?'selected':'')+'>Anime</option><option value="tv" '+(media==='tv'?'selected':'')+'>Seriale TV</option><option value="movie" '+(media==='movie'?'selected':'')+'>Filma</option></select></label><label>Shikimi<select id="at132-diary-kind"><option value="all" '+(kind==='all'?'selected':'')+'>Të gjitha</option><option value="first" '+(kind==='first'?'selected':'')+'>Shikimi i parë</option><option value="rewatch" '+(kind==='rewatch'?'selected':'')+'>Rewatch</option></select></label><label>Muaji<select id="at132-diary-month"><option value="all">Gjithë historiku</option>'+monthOptions(all)+'</select></label><label>Shënimet<select id="at132-diary-detail">'+[['all','Të gjitha'],['notes','Me shënime'],['rated','Me vlerësim'],['unrated','Pa vlerësim']].map(([id,label])=>'<option value="'+id+'" '+(detailFilter===id?'selected':'')+'>'+label+'</option>').join('')+'</select></label><label>Renditja<select id="at132-diary-order"><option value="newest" '+(order==='newest'?'selected':'')+'>Më të rejat</option><option value="oldest" '+(order==='oldest'?'selected':'')+'>Më të vjetrat</option></select></label><button type="button" class="ghost" data-pro-action="diary-reset">Pastro filtrat</button></div></details><div class="at132-count"><strong>'+rows.length+'</strong> hyrje · <span>'+rows.reduce((n,x)=>n+x.units,0)+' shikime</span></div>'+controls+'<div class="at132-timeline">'+(timeline||(undated?'':all.length?'<p class="at132-empty">Nuk u gjet asnjë shikim me këta filtra.</p>':'<div class="at132-empty"><span>✎</span><h3>Ende pa hyrje në Diary</h3><p>Shëno një episod ose film si të parë. Diary krijohet automatikisht nga historiku yt me datë.</p></div>'))+'</div>'+controls+undated+'<details id="diary-stats" '+(statsOpen?'open':'')+'><summary>Statistikat e aktivitetit</summary><div class="at132-summary"><article><span>Këtë muaj</span><strong>'+sum.monthUnits+'</strong><small>episode / filma</small></article><article><span>Ditë aktive</span><strong>'+sum.activeDays+'</strong><small>me histori të datuar</small></article><article><span>Mes. Diary</span><strong>'+(sum.average==null?'—':sum.average.toFixed(1))+'</strong><small>nga hyrjet me notë</small></article><article><span>Kohë e regjistruar</span><strong>'+sum.hours+'h</strong><small>vlerësim</small></article></div><section class="at132-activity"><div><strong>30 ditët e fundit</strong><small>Intensiteti i shikimit</small></div><div class="at132-heat">'+heatmap(all)+'</div></section></details><p class="at132-note">Diary përdor të njëjtin historik që ushqen Statistikat dhe Wrapped. Ndryshimi i datës këtu ndryshon edhe statistikat për atë ditë dhe ruan progresin e episodeve.</p></section>';
+  const [start,end]=bounds();
+  const dates=`<label>Nga data<input type="date" id="diary-from" value="${esc(start)}"></label><label>Deri më<input type="date" id="diary-until" value="${esc(end)}"></label>`;
+  const ranges=`<div class="diary-range" role="group" aria-label="Periudha">${[['all','Gjithë koha'],['1','Sot'],['7','7 ditë'],['30','30 ditë'],['90','90 ditë']].map(([id,name])=>`<button type="button" data-pro-action="diary-range" data-id="${id}" aria-pressed="${range===id&&month==='all'}">${name}</button>`).join('')}</div>`;
+  const filtered=range!=='all'||month!=='all'||kind!=='all'||media!=='all'||detailFilter!=='all'||query;
+  const info=filtered?summary(rows):sum;
+  const note=`<span>${info.activeDays} ditë aktive · rreth ${info.hours} orë${info.average!=null?' · ★ '+info.average+'/10':''}</span>`;
+  const actions=`<div class="diary-tools">${ranges}<button type="button" class="ghost" data-pro-page="calendar">Kalendari</button></div>`;
+  const html='<section class="at132-diary"><header class="at132-heading"><h2>Aktiviteti yt</h2><p>Historiku, shënimet dhe vlerësimet e tua private.</p></header>'+actions+'<details id="diary-filters" '+(filtersOpen?'open':'')+'><summary>Kërko dhe filtro'+(filtered?' · Filtra aktivë':'')+'</summary><div class="at132-controls"><label class="at132-search">⌕ <input id="at132-diary-search" aria-label="Kërko titull ose shënim" value="'+esc(query)+'" placeholder="Kërko titull ose shënim…" autocomplete="off"></label><label>Media<select id="at132-diary-media"><option value="all" '+(media==='all'?'selected':'')+'>Të gjitha</option><option value="anime" '+(media==='anime'?'selected':'')+'>Anime</option><option value="tv" '+(media==='tv'?'selected':'')+'>Seriale TV</option><option value="movie" '+(media==='movie'?'selected':'')+'>Filma</option></select></label><label>Shikimi<select id="at132-diary-kind"><option value="all" '+(kind==='all'?'selected':'')+'>Të gjitha</option><option value="first" '+(kind==='first'?'selected':'')+'>Shikimi i parë</option><option value="rewatch" '+(kind==='rewatch'?'selected':'')+'>Rewatch</option></select></label><label>Muaji<select id="at132-diary-month"><option value="all">Gjithë historiku</option>'+monthOptions(all)+'</select></label>'+dates+'<label>Shënimet<select id="at132-diary-detail">'+[['all','Të gjitha'],['notes','Me shënime'],['rated','Me vlerësim'],['unrated','Pa vlerësim']].map(([id,label])=>'<option value="'+id+'" '+(detailFilter===id?'selected':'')+'>'+label+'</option>').join('')+'</select></label><label>Renditja<select id="at132-diary-order"><option value="newest" '+(order==='newest'?'selected':'')+'>Më të rejat</option><option value="oldest" '+(order==='oldest'?'selected':'')+'>Më të vjetrat</option></select></label><button type="button" class="ghost" data-pro-action="diary-reset">Pastro filtrat</button><button type="button" class="ghost" data-pro-action="diary-export" '+(!rows.length?'disabled':'')+'>Shkarko JSON me shënime</button></div></details><div class="at132-count"><strong>'+rows.length+'</strong> hyrje · <span>'+rows.reduce((n,x)=>n+x.units,0)+' shikime</span>'+note+(filtered?'<button type="button" data-pro-action="diary-clear">Pastro filtrat</button>':'')+'</div>'+controls+'<div class="at132-timeline">'+(timeline||(undated?'':all.length?'<p class="at132-empty">Nuk u gjet asnjë shikim me këta filtra.</p>':'<div class="at132-empty"><span>✎</span><h3>Ende pa hyrje në Diary</h3><p>Shëno një episod ose film si të parë. Diary krijohet automatikisht nga historiku yt me datë.</p></div>'))+'</div>'+controls+undated+'<details id="diary-stats" '+(statsOpen?'open':'')+'><summary>Statistikat e aktivitetit</summary><div class="at132-summary"><article><span>Këtë muaj</span><strong>'+sum.monthUnits+'</strong><small>episode / filma</small></article><article><span>Ditë aktive</span><strong>'+sum.activeDays+'</strong><small>me histori të datuar</small></article><article><span>Mes. Diary</span><strong>'+(sum.average==null?'—':sum.average.toFixed(1))+'</strong><small>nga hyrjet me notë</small></article><article><span>Kohë e regjistruar</span><strong>'+sum.hours+'h</strong><small>vlerësim</small></article></div><section class="at132-activity"><div><strong>30 ditët e fundit</strong><small>Intensiteti i shikimit</small></div><div class="at132-heat">'+heatmap(all)+'</div></section></details><p class="at132-note">Diary përdor të njëjtin historik që ushqen Statistikat dhe Wrapped. Ndryshimi i datës këtu ndryshon edhe statistikat për atë ditë dhe ruan progresin e episodeve.</p></section>';
   cached={revision,state:state(),today,query,html};
   return html;
  }
@@ -172,7 +206,13 @@ window.ATDiary132=function ATDiary132(ctx){
    else if(id==='at132-diary-kind')kind=value;
    else if(id==='at132-diary-detail')detailFilter=value;
    else if(id==='at132-diary-order')order=value;
-   else if(id==='at132-diary-month')month=value;
+   else if(id==='at132-diary-month'){selectRange('all');month=value}
+   else if(id==='diary-from'||id==='diary-until'){
+    [from,until]=bounds();
+    if(id==='diary-from'){from=value;if(until&&from>until)until=from}
+    else{until=value;if(until&&from>until)from=until}
+    range=from||until?'custom':'all';month='all';
+   }
    else return;
    clearTimeout(searchTimer);
    offset.dated=offset.undated=0;
@@ -181,6 +221,12 @@ window.ATDiary132=function ATDiary132(ctx){
   });
  }
  function action(op,id,button){
+  if(op==='diary-export'){exportRows();return}
+  if(op==='diary-range'){
+   selectRange(id);ctx.rerender(true);
+   document.querySelector('.diary-range [aria-pressed="true"]')?.focus({preventScroll:true});
+   return;
+  }
   if(op==='diary-page'&&(id==='dated'||id==='undated')){
    clearTimeout(searchTimer);
    offset[id]=Math.max(0,offset[id]+(button.dataset.step==='1'?pageSize:-pageSize));
@@ -193,7 +239,10 @@ window.ATDiary132=function ATDiary132(ctx){
   if(op==='diary-open-undated'){let ref;try{ref=JSON.parse(id)}catch{return}if(!Array.isArray(ref))return;const [animeId,seasonId,n]=ref,anime=(state().anime||[]).find(a=>a.id===animeId),season=anime?.seasons?.find(s=>s.id===seasonId);if(currentEpisode(anime,season,n))ctx.openEpisode(animeId,seasonId,n);return}
   if(op==='diary-edit'){openEditor(id);return}
   if(op==='diary-open'){const e=findEntry(id);if(!e)return;if(e.media!=='movie'&&e.seasonId&&e.episodes?.length)ctx.openEpisode(e.animeId,e.seasonId,e.episodes[0]);else ctx.openAnime(e.animeId);return}
-  if(op==='diary-reset'){reset();ctx.rerender(true);document.getElementById('at132-diary-search')?.focus({preventScroll:true})}
+  if(op==='diary-reset'||op==='diary-clear'){reset();ctx.rerender(true);document.querySelector('#diary-filters[open] input,.diary-range [aria-pressed="true"]')?.focus({preventScroll:true})}
  }
- return{render,mount,action,collect:historyEntries,filterEntries,summary,undatedProgress};
+ function openRange(id){
+  checkOwner();reset();selectRange(id);
+ }
+ return{render,mount,action,openRange,collect:historyEntries,filterEntries,summary,undatedProgress};
 };

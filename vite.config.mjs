@@ -33,6 +33,13 @@ export default defineConfig({
     sourcemap:false,
     rolldownOptions:{
       output:{
+        // Group static controller imports without pulling optional pages into startup.
+        // Keep welcome/theme and IndexedDB independent so storage can open in parallel.
+        codeSplitting:{groups:[
+          {name:'early',test:/preload-helper|\/src\/(?:config|core\/browser-theme|modules\/(?:safe-html|avatar))\.js$/,priority:2},
+          {name:'repository',test:/\/src\/core\/browser-storage\.js$/,priority:1},
+          {name:'controller',test:/\/src\/app\.js$/}
+        ]},
         entryFileNames:'assets/[name].[hash].js',
         chunkFileNames:'assets/[name].[hash].js',
         assetFileNames:'assets/[name].[hash][extname]'

@@ -716,3 +716,37 @@
   font-size: 0.75rem;
   text-align: center;
 }
+
+#pro-content .calendar-plan, .trend-header, .trend-links {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+#pro-content .calendar-plan {align-items:end; margin-bottom:18px}
+#pro-content .calendar-plan :is(button,input){min-height:44px}
+.profile-trend {margin:20px 0; font-variant-numeric:tabular-nums; color:var(--text)}
+.trend-header {justify-content:space-between}
+.profile-trend :is(h3,h4) {margin:0}
+.profile-trend p {margin:6px 0 14px;font-size:.84rem;color:var(--muted)}
+.profile-trend button {color:var(--text);font:inherit;font-size:.84rem;font-weight:650;background:none;min-height:44px;border:none;border-radius:9px;padding:6px 12px}
+.profile-trend button:hover, .profile-trend button[aria-pressed=true], .trend-links button {background:var(--surface2)}
+.profile-trend button[aria-pressed=true] {box-shadow:inset 0 -2px var(--purple)}
+.trend-columns {display:grid;grid-template-columns:1fr 1fr;gap:36px;align-items:start}
+.profile-trend table {width:100%;border-collapse:collapse;font-size:.85rem;text-align:right}
+.profile-trend tr {border-bottom:1px solid var(--border);height:44px}
+.profile-trend th {font-weight:500;text-align:inherit}
+.profile-trend th:first-child {text-align:left}
+.profile-trend thead,.trend-titles h4 {font-size:.8rem;color:var(--muted)}
+.trend-titles {min-width:0}
+.trend-titles h4 {line-height:44px}
+.trend-titles button {display:flex;align-items:center;gap:10px;justify-content:space-between;width:100%;text-align:left;padding-inline:0}
+.trend-titles button span {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.trend-titles b {flex:none}
+.trend-links {margin-top:14px}
+@media(max-width:900px) {
+  .trend-columns {grid-template-columns:minmax(0,1fr);gap:6px}
+  .profile-trend table,.profile-trend thead {font-size:.77rem}
+  #pro-content .calendar-plan label {flex:1 1 130px}
+  #pro-content .calendar-plan button {flex:1 1 130px;font-size:.77rem}
+}

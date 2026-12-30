@@ -1,3 +1,4 @@
+import { profilePeriod } from '../core/profile-period.js';
 import { createDeferredDetail } from './deferred-detail.js';
 import { watchProviders } from '../core/watch-links.js';
 import { createDetailNavigation } from './detail-navigation.js';
@@ -94,6 +95,7 @@ export function createFeatures(ctx){
   tv:window.ATTVShows(ctx),
   experience:window.ATExperience112(ctx)
  };
+ ctx.profilePeriod=profilePeriod;
  ctx.readingPush=()=>modules.push.banner();
  modules.friends=window.ATFriends(ctx,modules.profiles);
  ctx.mobileRecommendations=()=>modules.recommendations.getItems();
@@ -230,8 +232,11 @@ export function createFeatures(ctx){
    if(node?.id==='at109-default-lead')modules.smart.setDefault(node.value);
   });
   let calendarSearchTimer=null;
-  document.addEventListener('input',e=>{if(e.target?.id!=='calendar-query')return;const value=e.target.value,caret=e.target.selectionStart;clearTimeout(calendarSearchTimer);calendarSearchTimer=setTimeout(()=>{if(active!=='calendar')return;modules.calendar.setSearch(value);const next=$('calendar-query');next?.focus({preventScroll:true});try{next?.setSelectionRange(caret,caret)}catch{}},160)});
-  document.addEventListener('change',e=>{if(e.target?.id==='calendar-release')modules.calendar.setRelease(e.target.value)});
+  document.addEventListener('input',e=>{if(e.target?.id!=='calendar-query')return;const value=e.target.value,caret=e.target.selectionStart;clearTimeout(calendarSearchTimer);calendarSearchTimer=setTimeout(()=>{if(active!=='calendar'||!e.target.isConnected)return;const focused=document.activeElement===e.target;modules.calendar.setSearch(value);if(!focused)return;const next=$('calendar-query');next?.focus({preventScroll:true});try{next?.setSelectionRange(caret,caret)}catch{}},160)});
+  document.addEventListener('change',e=>{
+   if(e.target?.id==='calendar-release')modules.calendar.setRelease(e.target.value);
+   if(e.target?.id==='calendar-jump'&&e.target.value)modules.calendar.action('calendar-day',e.target.value);
+  });
   document.addEventListener('input',e=>{if(e.target?.id==='at118-query')modules.tv.input(e.target.value)});
   document.addEventListener('keydown',e=>{if(e.target?.id==='at118-query'&&e.key==='Enter'){e.preventDefault();void modules.tv.searchNow()}});
   let pcSearchTimer=null;document.addEventListener('input',e=>{if(e.target?.id!=='at-pc-watch-search')return;const value=e.target.value,caret=e.target.selectionStart,focused=document.activeElement===e.target;clearTimeout(pcSearchTimer);pcSearchTimer=setTimeout(()=>{if(!$('home-view')||$('home-view').classList.contains('hidden'))return;modules.home.search(value);const next=$('at-pc-watch-search');if(focused&&next){next.focus({preventScroll:true});try{next.setSelectionRange(caret,caret)}catch{}}},140)});
@@ -337,6 +342,15 @@ export function createFeatures(ctx){
    if(op.startsWith('smart-push-'))return await modules.push.action(op);
    if(op.startsWith('week-')||op.startsWith('calendar-')||op.startsWith('wrapped-'))return modules.calendar.action(op,id);
    if(op==='account-open')return ctx.openAccount();
+   if(op==='profile-title')return ctx.openAnime(id);
+   if(op==='profile-period')return modules.profiles.setPeriod(id);
+   if(op==='profile-history'){
+    const user=ctx.user()?.id,diary=await loadDiary();
+    if(active!=='profile'||ctx.user()?.id!==user)return;
+    diary.openRange(id);ctx.navigate('diary');
+    requestAnimationFrame(()=>{if(active==='diary')$('diary-filters')?.scrollIntoView({block:'center',behavior:'instant'})});
+    return;
+   }
    if(op==='profile-tab')return modules.profiles.setTab(id);
    if(op==='profile-anime')return ctx.openAnime(id);
    if(op==='profile-goal-save')return modules.profiles.goalSave();

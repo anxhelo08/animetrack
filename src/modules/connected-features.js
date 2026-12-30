@@ -538,7 +538,8 @@ export function createConnectedFeatures(ctx) {
     if (!host) {
       host = document.createElement('div');
       host.dataset.connectedRoot = '';
-      root.prepend(host);
+      if (page === 'calendar') root.append(host);
+      else root.prepend(host);
       draw();
     } else if (ownerChanged) draw();
     if (!loaded && !busy && owner) void refresh();

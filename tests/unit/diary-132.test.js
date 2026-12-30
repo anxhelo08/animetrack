@@ -79,3 +79,11 @@ test('old progress without history is visible without inventing dates or affecti
  state.history.push({id:'a1',seasonId:'s1',episode:4,action:'watched',date:'2026-09-29T12:00:00Z'});
  assert.equal(api.undatedProgress().length,0);assert.equal(api.collect().length,6);
 });
+
+test('Activity presets use inclusive local dates and combine with notes and title search',()=>{
+ const api=diary(fixture()),date=new Date();
+ const rows=[-7,-6,-1,0,1].map(offset=>({at:new Date(date.getFullYear(),date.getMonth(),date.getDate()+offset).getTime(),anime:{title:'Sample'},note:offset===-6?'note':''}));
+ assert.deepEqual(api.filterEntries(rows,{range:'7'}),rows.slice(1,4));
+ assert.deepEqual(api.filterEntries(rows,{range:'1'}),[rows[3]]);
+ assert.deepEqual(api.filterEntries(rows,{range:'7',detailFilter:'notes',query:'sample'}),[rows[1]]);
+});

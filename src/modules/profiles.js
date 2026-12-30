@@ -23,7 +23,7 @@ window.ATProfiles=function ATProfiles(ctx){
  }
  async function load(){
   const account=user(),id=String(account?.id||''),sequence=++loadSequence;
-  if(owner!==id){cachedOverview=null;revision++;clearTimeout(timer);owner=id;renderedOwner='';profile=id?cacheRead(id):null;draft=null;tab='overview'}
+  if(owner!==id){period=7;cachedOverview=null;revision++;clearTimeout(timer);owner=id;renderedOwner='';profile=id?cacheRead(id):null;draft=null;tab='overview'}
   if(!id){profile=null;ctx.rerender?.();return}
   const ticket=revision;
   const current=()=>sequence===loadSequence&&ticket===revision&&String(user()?.id||'')===id;
@@ -94,18 +94,44 @@ window.ATProfiles=function ATProfiles(ctx){
   if(!Number.isInteger(val)||val<1||val>200){ctx.toast('Objektivi duhet të jetë 1–200 episode në javë.');return}
   state().preferences=state().preferences||{};state().preferences.weeklyGoal=val;ctx.save();ctx.toast('Objektivi javor u ruajt ✓');ctx.rerender();
  }
- let cachedOverview;
+ let cachedOverview,period=7;
+ function setPeriod(id){
+  if(!['7','30','90'].includes(id)||period===Number(id))return;
+  period=Number(id);
+  cachedOverview=null;
+  ctx.rerender();
+  ctx.el('profile-period')?.querySelector('[aria-pressed="true"]')?.focus({preventScroll:true});
+ }
+ function comparison(a){
+  const {totals,prior,top}=ctx.profilePeriod(a.logs,state().readingLibrary,period);
+  const choices=[7,30,90].map(n=>`<button type="button" aria-pressed="${n===period}" data-pro-action="profile-period" data-id="${n}">${n} ditë</button>`).join('');
+  const lines=['Episode','Kapituj','Ditë aktive'].map((name,i)=>{
+   const change=totals[i]-prior[i];
+   return `<tr><th scope="row">${name}</th><td>${prior[i]}</td><td><strong>${totals[i]}</strong></td><td>${change>0?'+':''}${change}</td></tr>`;
+  }).join('');
+  const best=top.map(([id,n])=>{
+   const title=a.anime.find(x=>x.id===id);
+   return title?`<button type="button" data-pro-action="profile-title" data-id="${esc(id)}"><span>${esc(title.title)}</span><b>${n} ep.</b></button>`:'';
+  }).join('');
+  return `<section class="profile-trend" aria-label="Krahasimi i aktivitetit">
+   <div class="trend-header"><h3>Ritmi im</h3><div id="profile-period" role="group" aria-label="Periudha e krahasimit">${choices}</div></div>
+   <p>${period} ditët e fundit krahasuar me ${period} ditët para tyre</p>
+   <div class="trend-columns"><table aria-label="Shikimi dhe leximi sipas periudhës"><thead><tr><th scope="col">Aktiviteti</th><th scope="col">Më parë</th><th scope="col">Tani</th><th scope="col">Diferenca</th></tr></thead><tbody>${lines}</tbody></table>
+   <div class="trend-titles"><h4>Më të shikuarat</h4>${best||'<p>Shëno një episod për ta parë këtu.</p>'}</div></div>
+   <div class="trend-links"><button type="button" data-pro-action="profile-history" data-id="${period}">Hap historikun</button><button type="button" data-pro-page="calendar">Kalendari</button></div></section>`;
+ }
+
  function overview(){
   const revision=ctx.revision?.(),minute=Math.floor(Date.now()/60000);
   if(revision!=null&&cachedOverview?.revision===revision&&cachedOverview.minute===minute&&cachedOverview.owner===owner&&cachedOverview.state===state())return cachedOverview.html;
-  const a=analytics(),s=snapshot();
+  const a=analytics();
 
-  const metrics=[['📚','Anime',s.stats.titles],['▶','Episode',s.stats.episodes],['✓','Përfunduar',s.stats.completed],['♥','Të preferuarat',s.stats.favorites],['◷','Orë të përafërta',(a.minutes/60).toFixed(1)],['↻','Rewatch',a.rewatches]].map(([i,label,val])=>`<div class="at-profile-stat"><span>${i} ${label}</span><strong>${val}</strong></div>`).join('');
+  const metrics=[['📚','Anime',a.anime.length],['▶','Episode',a.anime.reduce((n,x)=>n+ctx.count(x),0)],['✓','Përfunduar',a.anime.filter(x=>x.status==='completed').length],['♥','Të preferuarat',a.favorites.length],['◷','Orë të përafërta',(a.minutes/60).toFixed(1)],['↻','Rewatch',a.rewatches]].map(([i,label,val])=>`<div class="at-profile-stat"><span>${i} ${label}</span><strong>${val}</strong></div>`).join('');
   const favorites=a.favorites.slice(0,5).map(x=>`<div class="at-profile-anime">${poster(x.cover)?`<img src="${esc(poster(x.cover))}" loading="lazy" referrerpolicy="no-referrer" alt="">`:'<span>✦</span>'}<div><strong>${esc(x.title)}</strong><small>${x.rating!=null?'★ '+esc(x.rating)+'/10':'♥ E preferuar'}</small></div></div>`).join('');
   const top=a.top.map((x,i)=>`<div class="at-profile-top"><b>${String(i+1).padStart(2,'0')}</b><span>${esc(x.title)}</span><strong>★ ${esc(x.rating)}/10</strong></div>`).join('');
   const genreBars=a.genres.map(([g,n])=>`<div class="at-genre-row"><div><b>${esc(g)}</b><small>${n}</small></div><span><i class="${window.ATHTML.percentClass(Math.round(n/a.maxGenre*100),'w')}"></i></span></div>`).join('');
   const recent=a.recent.map(e=>{const x=a.anime.find(x=>x.id===e.id),d=new Date(e.at);return `<div class="at-profile-history"><span class="at-history-dot"></span><div><strong>${esc(x?.title||'Anime')}</strong><small>${esc(activityDate.format(d))} · Episodi ${esc(e.n||'—')}</small></div></div>`}).join('');
-  const html=`<div class="at-profile-stats">${metrics}</div><div class="at-profile-columns"><section class="pro-panel at-profile-activity" tabindex="0" aria-label="Aktiviteti yt"><div class="pro-row"><div><span class="pro-eyebrow">RRUGËTIMI YT</span><h3>Aktiviteti yt</h3></div><div class="at-streak">🔥 ${a.streak} ditë radhazi</div></div>${heatmap(a)}<h3 class="at-subheading">Së fundmi</h3><div class="at-profile-recent">${recent||'<p class="pro-muted">Shëno një episod për të nisur historikun.</p>'}</div></section><section class="pro-panel"><span class="pro-eyebrow">SHIJET E MIA</span><h3>Zhanret e tua</h3><div class="at-profile-genres">${genreBars||'<p class="pro-muted">Shto anime për të zbuluar zhanret e preferuara.</p>'}</div><h3 class="at-subheading">Badges</h3><div class="at-badges">${a.badges.map(([icon,title,desc])=>`<div class="at-badge" title="${esc(desc)}"><b>${icon}</b><span>${esc(title)}</span><small>${esc(desc)}</small></div>`).join('')}</div></section></div><div class="at-profile-columns"><section class="pro-panel"><span class="pro-eyebrow">THE COLLECTION</span><h3>♥ Anime të preferuara</h3><div class="at-profile-favorites">${favorites||'<p class="pro-muted">Shëno anime me zemër për t’i shfaqur këtu.</p>'}</div></section><section class="pro-panel"><span class="pro-eyebrow">PERSONAL PICKS</span><h3>Top 5 sipas vlerësimeve të tua</h3><div class="at-profile-top-list">${top||'<p class="pro-muted">Vlerëso disa anime për të krijuar Top 5.</p>'}</div></section></div><p class="pro-muted">Koha është vlerësim 24 min/episod dhe 100 min/film. Aktiviteti bazohet te historiku me datë; nuk shpiken shënimet e vjetra.</p>`;
+  const html=`${ctx.profilePeriod?comparison(a):''}<div class="at-profile-stats">${metrics}</div><div class="at-profile-columns"><section class="pro-panel at-profile-activity" tabindex="0" aria-label="Aktiviteti yt"><div class="pro-row"><div><span class="pro-eyebrow">RRUGËTIMI YT</span><h3>Aktiviteti yt</h3></div><div class="at-streak">🔥 ${a.streak} ditë radhazi</div></div>${heatmap(a)}<h3 class="at-subheading">Së fundmi</h3><div class="at-profile-recent">${recent||'<p class="pro-muted">Shëno një episod për të nisur historikun.</p>'}</div></section><section class="pro-panel"><span class="pro-eyebrow">SHIJET E MIA</span><h3>Zhanret e tua</h3><div class="at-profile-genres">${genreBars||'<p class="pro-muted">Shto anime për të zbuluar zhanret e preferuara.</p>'}</div><h3 class="at-subheading">Badges</h3><div class="at-badges">${a.badges.map(([icon,title,desc])=>`<div class="at-badge" title="${esc(desc)}"><b>${icon}</b><span>${esc(title)}</span><small>${esc(desc)}</small></div>`).join('')}</div></section></div><div class="at-profile-columns"><section class="pro-panel"><span class="pro-eyebrow">THE COLLECTION</span><h3>♥ Anime të preferuara</h3><div class="at-profile-favorites">${favorites||'<p class="pro-muted">Shëno anime me zemër për t’i shfaqur këtu.</p>'}</div></section><section class="pro-panel"><span class="pro-eyebrow">PERSONAL PICKS</span><h3>Top 5 sipas vlerësimeve të tua</h3><div class="at-profile-top-list">${top||'<p class="pro-muted">Vlerëso disa anime për të krijuar Top 5.</p>'}</div></section></div><p class="pro-muted">Koha është vlerësim 24 min/episod dhe 100 min/film. Aktiviteti bazohet te historiku me datë; nuk shpiken shënimet e vjetra.</p>`;
   cachedOverview={revision,minute,owner,state:state(),html};
   return html;
  }
@@ -142,5 +168,5 @@ window.ATProfiles=function ATProfiles(ctx){
   timer=setTimeout(async()=>{if(user()?.id!==id||profile?.user_id!==id)return;try{await client().from('anime_profiles').update({snapshot:snapshot(),updated_at:new Date().toISOString()}).eq('user_id',id)}catch(e){console.warn('Snapshot sync',e)}},2200);
  }
  async function share(){if(!profile)return;try{await navigator.clipboard.writeText(location.origin+'/?profile='+encodeURIComponent(profile.handle));ctx.toast('Linku i profilit u kopjua ✓')}catch{ctx.toast('Kopjimi dështoi.')}}
- return {load,render,save,share,scheduleSnapshot,snapshot,get:()=>profile,setTab,goalSave};
+ return {load,render,save,share,scheduleSnapshot,snapshot,get:()=>profile,setTab,setPeriod,goalSave};
 };
