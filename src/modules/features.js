@@ -20,6 +20,30 @@ export function createFeatures(ctx){
  const loadConnected=createDeferredModule(()=>import('./connected-features.js'));let connected=null,connectedLoading=false;
  function attachConnected(){if(!['collections','calendar','sync'].includes(active))return;if(connected){connected.attach(active,$('pro-content'));return}if(connectedLoading)return;connectedLoading=true;void loadConnected().then(m=>{connected=m.createConnectedFeatures(ctx);connected.attach(active,$('pro-content'))}).catch(()=>ctx.toast('Rihap seksionin.')).finally(()=>{connectedLoading=false})}
  document.addEventListener('click',e=>{if(e.target.closest('[data-save-library-filter]')){ctx.pendingLibraryRules=ctx.currentLibraryRules?.();ctx.navigate('collections')}});
+ // Keep the two bottom tabs separate from the shared secondary pages. Only
+ // one root is attached, so ids, form controls and focus never overlap.
+ const panels=new Map();
+ let panelOwner=ctx.user()?.id;
+ function checkPanels(){
+  if(panelOwner===ctx.user()?.id)return;
+  panelOwner=ctx.user()?.id;
+  panels.clear();
+  const current=$('pro-content');
+  if(current){current.replaceChildren();homeMarkup.delete(current)}
+  $('product-advanced-content')?.querySelector('.at135-profile-card')?.remove();
+ }
+ ctx.subscribe?.(checkPanels);
+ function showPanel(name){
+  checkPanels();
+  const current=$('pro-content'),key=name==='profile'||name==='diary'?name:'other';
+  if(!panels.size)panels.set('other',current);
+  let panel=panels.get(key);
+  if(!panel){
+   panel=current.cloneNode(false);
+   panels.set(key,panel);
+  }
+  if(current!==panel)current.replaceWith(panel);
+ }
  let newsPending=false;
  function renderNews(){
   const content=$('pro-content');
@@ -27,17 +51,17 @@ export function createFeatures(ctx){
    if(!content.contains(newsHost)){content.replaceChildren(newsHost);homeMarkup.delete(content)}
    newsController.setActive(true);return;
   }
+  homeMarkup.delete(content);
+  window.ATHTML.renderHTML(content,'<p role="status">Po ngarkohen lajmet…</p>');
   if(newsPending)return;
   newsPending=true;
-  window.ATHTML.renderHTML(content,'<p role="status">Po ngarkohen lajmet…</p>');
   void loadNews().then(({renderNewsSection})=>{
    if(active!=='news')return;
    if(!newsHost)newsHost=document.createElement('div');
    newsController=renderNewsSection(newsHost);
-   content.replaceChildren(newsHost);homeMarkup.delete(content);
-   newsController.setActive(true);
+   renderNews();
   }).catch(()=>{
-   if(active==='news')window.ATHTML.renderHTML(content,'<p role="alert">Lajmet nuk u ngarkuan.</p><button type="button" class="ghost" data-feature-retry="news">Rifresko dhe riprovo</button>');
+   if(active==='news')window.ATHTML.renderHTML($('pro-content'),'<p role="alert">Lajmet nuk u ngarkuan.</p><button type="button" class="ghost" data-feature-retry="news">Rifresko dhe riprovo</button>');
   }).finally(()=>{newsPending=false});
  }
 
@@ -85,9 +109,9 @@ export function createFeatures(ctx){
  ctx.unreadCount=()=>modules.notifications.get().filter(n=>!((ctx.state().preferences?.notificationRead)||[]).includes(n.key)&&!((ctx.state().preferences?.notificationMuted)||[]).includes(n.category)&&!((ctx.state().preferences?.notificationDismissed)||[]).includes(n.key)).length;
  ctx.respondFriend=async(id,accept)=>{await modules.friends.action(accept?'friend-accept':'friend-decline',id);await modules.notifications.refresh()};
  function renderMobileDiscover(){if($('mobile-browse')&&window.matchMedia('(max-width:760px), (max-width:960px) and (max-height:500px)').matches)return;const node=$('at117-mobile-discover');if(!node)return;const recs=modules.recommendations;const markup=`<section class="at128-mobile-season-link"><div><span>✦ KATALOGU SEZONAL</span><strong>Zbulo anime sipas zhanrit</strong><small>Drama · Thriller · Isekai · Fantasy</small></div><button type="button" data-at128-open-seasons>Shiko sezonet ↗</button></section><section class="at117-discover-section"><div class="at117-discover-heading"><div><span>✦ PËR TY</span><h3>Rekomanduar për ty</h3></div><button type="button" data-pro-page="recommendations">Të gjitha ›</button></div>${recs.home()}</section><section class="at117-discover-section"><div class="at117-discover-heading"><div><span>◈ ANILIST · POPULLARITETI</span><h3>Popullore për ty</h3></div></div><p class="at117-discover-note">Tituj nga zbulimet e tua, renditur sipas ndjekësve në AniList; jo statistika të AnimeTrack.</p><div class="at117-trending-row">${recs.trending()||'<p class="at117-discover-note">Po ngarkohen titujt nga katalogu…</p>'}</div></section>`;if(homeMarkup.get(node)!==markup){window.ATHTML.renderHTML(node,markup);homeMarkup.set(node,markup)}}
- function setMobileActive(name){document.querySelectorAll('[data-mobile-nav]').forEach(b=>b.classList.toggle('active',b.dataset.mobileNav===name))}
  function renderBackground(){if(!['collections','profile','friends','moderation','sync'].includes(active))render()}
  function render(force=false){if(!active)return;
+  checkPanels();
   if(active==='reading'){reading.render(false);return}
   if(active==='news'){renderNews();return}
   newsController?.setActive(false);if(active==='diary'&&!modules.diary)return;
@@ -95,7 +119,7 @@ export function createFeatures(ctx){
   // Explicit collection mutations still use ctx.rerender() and force a fresh view.
   if(!force&&active==='collections'&&$('at110-new-list')?.value.trim())return;
   if(!force&&['profile','friends','sync','diary'].includes(active)&&$('pro-content')?.contains(document.activeElement)&&['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName))return;
-  const renderers={notifications:modules.notifications.render,recommendations:modules.recommendations.render,calendar:()=>modules.smart.full(modules.calendar.calendar(),modules.push.banner()),diary:()=>modules.diary?.render()||'',watch:modules.watch.render,sync:modules.providerSync.render,wrapped:modules.calendar.wrapped,profile:()=>modules.profiles.render()+modules.calendar.achievementsMini()+modules.providerSync.profileCard(),friends:modules.friends.render,moderation:modules.moderation.render,collections:modules.collections.render,tv:modules.tv.render};const content=$('pro-content'),markup=renderers[active]?.()||'';if(force||homeMarkup.get(content)!==markup){window.ATHTML.renderHTML(content,markup);homeMarkup.set(content,markup)}product?.refresh();attachConnected()}
+  const renderers={notifications:modules.notifications.render,recommendations:modules.recommendations.render,calendar:()=>modules.smart.full(modules.calendar.calendar(),modules.push.banner()),diary:()=>modules.diary.render(force),watch:modules.watch.render,sync:modules.providerSync.render,wrapped:modules.calendar.wrapped,profile:()=>modules.profiles.render()+modules.calendar.achievementsMini()+modules.providerSync.profileCard(),friends:modules.friends.render,moderation:modules.moderation.render,collections:modules.collections.render,tv:modules.tv.render};const content=$('pro-content'),markup=renderers[active]?.()||'';if(force||homeMarkup.get(content)!==markup){window.ATHTML.renderHTML(content,markup);homeMarkup.set(content,markup)}product?.refresh();attachConnected()}
  async function refreshLive(force=false){
   if(liveBusy)return {status:'busy'};
   if(document.visibilityState==='hidden')return {status:'hidden'};
@@ -230,18 +254,18 @@ export function createFeatures(ctx){
   return diaryLoading;
  }
  function open(name){
-  if(name==='reading'&&reading.open(name)){newsController?.setActive(false);active=name;ctx.setLocalView(name);setMobileActive('library');return true}
+  if(name==='reading'&&reading.open(name)){newsController?.setActive(false);active=name;ctx.setLocalView(name);return true}
   reading.hide();
   if(!proPages.includes(name))return false;
-  active=name;ctx.setLocalView(name);
+  active=name;ctx.setLocalView(name);showPanel(name);
   for(const id of ['home-view','library-view','upcoming-view','explore-view','seasons-view','statistics-view'])$(id)?.classList.add('hidden');
   $('pro-view').classList.remove('hidden');document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));$('pro-nav-'+name)?.classList.add('active');
-  $('page-title').textContent=({news:'Lajme anime',notifications:'Njoftimet 🔔',recommendations:'Për ty ✨',calendar:'Kalendari 📅',diary:'Ditari',watch:'Ku ta shoh ▶',sync:'MAL / AniList Sync ⇄',wrapped:'Anime Wrapped 🏆',profile:'Profili im 👤',friends:'Miqtë 👥',moderation:'Moderimi 🛡️',collections:'Listat e mia ▤',tv:'Serialet e mia ▣'})[name];setMobileActive(name);
+  $('page-title').textContent=({news:'Lajme anime',notifications:'Njoftimet 🔔',recommendations:'Për ty ✨',calendar:'Kalendari 📅',diary:'Ditari',watch:'Ku ta shoh ▶',sync:'MAL / AniList Sync ⇄',wrapped:'Anime Wrapped 🏆',profile:'Profili im 👤',friends:'Miqtë 👥',moderation:'Moderimi 🛡️',collections:'Listat e mia ▤',tv:'Serialet e mia ▣'})[name];
   if(name==='diary'&&!modules.diary){window.ATHTML.renderHTML($('pro-content'),'<p role="status">Po ngarkohet ditari…</p>');void loadDiary().then(()=>{if(active==='diary')render()}).catch(()=>{if(active==='diary')window.ATHTML.renderHTML($('pro-content'),'<p role="alert">Ditari nuk u ngarkua.</p><button type="button" class="ghost" data-pro-page="diary">Provo përsëri</button>')})}
-  if(name==='collections'||name==='tv')setMobileActive('library');if(name==='sync')setMobileActive('profile');if(name==='news')setMobileActive('explore');render();if(name==='calendar')void ctx.refreshAiring?.(false);if(name==='recommendations')void modules.recommendations.refresh(false);if(name==='notifications')void modules.notifications.refresh();if(!window.matchMedia('(max-width:760px), (max-width:960px) and (max-height:500px)').matches)window.scrollTo({top:0,behavior:'smooth'});return true;
+  render();if(name==='calendar')void ctx.refreshAiring?.(false);if(name==='recommendations')void modules.recommendations.refresh(false);if(name==='notifications')void modules.notifications.refresh();if(!window.matchMedia('(max-width:760px), (max-width:960px) and (max-height:500px)').matches)window.scrollTo({top:0,behavior:'smooth'});return true;
  }
  function hide(){reading.hide();newsController?.setActive(false);active='';$('pro-view')?.classList.add('hidden')}
- function syncMobile(name){setMobileActive(name);if(name==='explore')requestAnimationFrame(()=>requestAnimationFrame(()=>{if(document.body.dataset.mobilePage!==name)return;renderMobileDiscover();void modules.recommendations.refresh(false)}))}
+ function syncMobile(name){if(name==='explore')requestAnimationFrame(()=>requestAnimationFrame(()=>{if(document.body.dataset.mobilePage!==name)return;renderMobileDiscover();void modules.recommendations.refresh(false)}))}
  async function onAccount(){
   try{
    if(!ctx.user())modules.recommendations.reset();
@@ -278,7 +302,7 @@ export function createFeatures(ctx){
  async function handleClick(e){
   const b=e.target.closest('button');if(!b)return;
   if(b.dataset.featureRetry){retryFeature(ctx,b.dataset.featureRetry);return}
-  if(b.dataset.mobileNav){const page=b.dataset.mobileNav;if(document.body.dataset.mobilePage===page)return;setMobileActive(page);ctx.navigate(page);return}
+  if(b.dataset.mobileNav){const page=b.dataset.mobileNav;if(document.body.dataset.mobilePage===page)return;ctx.navigate(page);return}
   if(b.hasAttribute('data-at128-open-seasons')){ctx.navigate('seasons');return}
   if(b.dataset.tvSearchPreview){window.dispatchEvent(new CustomEvent('at120-unified-tv-open',{detail:b.dataset.tvSearchPreview}));return}
   if(b.dataset.tvAction){const id=String(b.dataset.id||'');if(id.startsWith('tvmaze-')){ctx.openAnime(id);return}return modules.tv.action(b.dataset.tvAction,id,b.dataset.ep||'')}

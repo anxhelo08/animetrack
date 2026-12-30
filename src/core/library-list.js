@@ -31,6 +31,7 @@ export function createLibraryList({
       if (!next.hasAttribute(attr.name)) node.removeAttribute(attr.name);
     for (const attr of [...next.attributes])
       if (node.getAttribute(attr.name) !== attr.value) node.setAttribute(attr.name, attr.value);
+    const selected = next.nodeName === 'SELECT' ? next.value : null;
     const oldChildren = [...node.childNodes],
       newChildren = [...next.childNodes];
     newChildren.forEach((child, i) => {
@@ -38,12 +39,37 @@ export function createLibraryList({
       else node.append(child);
     });
     oldChildren.slice(newChildren.length).forEach((child) => child.remove());
+    if (selected !== null && node.value !== selected) node.value = selected;
   }
-  function draw() {
-    const visible = rows.slice(0, limit),
-      wanted = new Set(visible.map((row) => row.id));
-    for (const node of [...grid.children]) if (!wanted.has(node.dataset.libraryId)) node.remove();
-    let previous = null;
+  function draw(start = 0) {
+    const visible = rows.slice(start, limit);
+    if (!start) {
+      const wanted = new Set(visible.map((row) => row.id));
+      for (const node of [...grid.children]) if (!wanted.has(node.dataset.libraryId)) node.remove();
+      for (const id of cards.keys()) if (!wanted.has(id)) cards.delete(id);
+    }
+    // Sanitize a fresh page together. On append, the existing cards are
+    // already in order. Subsequent edits still patch individual cards.
+    if (!cards.size || start) {
+      const markup = visible.map(cardHTML);
+      const draft = document.createElement('div');
+      html.renderHTML(draft, markup.join(''));
+      if (
+        draft.childElementCount === visible.length &&
+        draft.childNodes.length === visible.length
+      ) {
+        const nodes = [...draft.children];
+        nodes.forEach((node, i) => {
+          node.dataset.libraryId = visible[i].id;
+          cards.set(visible[i].id, { node, markup: markup[i] });
+        });
+        grid.append(...nodes);
+        more.hidden = limit >= rows.length;
+        onAppend();
+        return;
+      }
+    }
+    let previous = start ? grid.lastElementChild : null;
     for (const row of visible) {
       const markup = cardHTML(row);
       let cached = cards.get(row.id);
@@ -68,8 +94,9 @@ export function createLibraryList({
   }
   function append() {
     if (limit < rows.length) {
+      const start = limit;
       limit += batch;
-      draw();
+      draw(start);
     }
   }
   more.addEventListener('click', append);
@@ -91,6 +118,12 @@ export function createLibraryList({
         cards.clear();
       }
       rows = nextRows;
+      if (!rows.length) {
+        if (cards.size) grid.replaceChildren();
+        cards.clear();
+        more.hidden = true;
+        return;
+      }
       draw();
     },
     append,

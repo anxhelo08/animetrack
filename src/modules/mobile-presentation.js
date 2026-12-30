@@ -39,6 +39,7 @@ export function createMobilePresentation(ctx) {
   const scrollPositions = new Map();
   const selectHome = createMobileHomeModel();
   const homeRows = new Map();
+  let lastHome, lastOptions;
   let restoringScroll = false;
   let homeShellMounted = false,
     lastUpcomingMarkup = '';
@@ -51,7 +52,7 @@ export function createMobilePresentation(ctx) {
       history = library.history || [],
       now = Date.now();
     const entries = ctx.upcoming?.() || [];
-    const { byId, active, stale, recent, upcoming } = selectHome({
+    const model = selectHome({
       owner: ctx.user?.()?.id || 'guest',
       revision: ctx.revision?.() || 0,
       items,
@@ -61,6 +62,18 @@ export function createMobilePresentation(ctx) {
       now,
       includeUpcoming: homeTab === 'upcoming',
     });
+    const options = [homeTab, homeLayout, homeLimits.active, homeLimits.stale].join(':');
+    if (
+      homeShellMounted &&
+      !pendingMove &&
+      !focusHome &&
+      lastHome === model &&
+      lastOptions === options
+    ) {
+      scheduleRelease(items, entries, model.upcoming);
+      return;
+    }
+    const { byId, active, stale, recent, upcoming } = model;
     const row = (a, next, options = {}) => {
       const meta = next.season.episodes?.find((e) => e.number === next.n),
         poster = ctx.poster(a.cover || ''),
@@ -95,7 +108,10 @@ export function createMobilePresentation(ctx) {
       );
       homeShellMounted = true;
     }
-    const oldTop = $('mobile-continue')?.getBoundingClientRect().top;
+    const oldTop =
+      !restoringScroll && !focusHome && window.scrollY > 0
+        ? $('mobile-continue')?.getBoundingClientRect().top
+        : undefined;
     const movingRows =
       pendingMove && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
         ? [...root.querySelectorAll('#mobile-history-rows .watch-row')].map((node) => ({
@@ -204,6 +220,11 @@ export function createMobilePresentation(ctx) {
           $('mobile-continue')?.scrollIntoView({ block: 'start', behavior: 'instant' });
       });
     }
+    lastHome = model;
+    lastOptions = options;
+    scheduleRelease(items, entries, upcoming);
+  }
+  function scheduleRelease(items, entries, upcoming) {
     clearTimeout(releaseTimer);
     if (document.visibilityState === 'hidden' || page !== 'home') return;
     let nextRelease = Infinity;
@@ -220,6 +241,7 @@ export function createMobilePresentation(ctx) {
       releaseTimer = setTimeout(
         () => {
           ctx.reconcileAiring?.();
+          lastHome = null;
           home();
         },
         Math.min(86400000, Math.max(1, nextRelease - Date.now() + 100)),
@@ -302,10 +324,6 @@ export function createMobilePresentation(ctx) {
     $('global-search').addEventListener('input', searchState);
     $('clear-global').addEventListener('click', () => {
       filter = 'all';
-      homeTab = 'watch';
-      focusHome = false;
-      pendingMove = null;
-      homeLayout = 'list';
       searchState();
     });
     searchState();
@@ -733,7 +751,11 @@ export function createMobilePresentation(ctx) {
   }
   function navigation(next) {
     const changed = next !== page;
-    if (next === 'home' && next !== page) {
+    if (changed) {
+      cancelAnimationFrame(focusFrame);
+      restoringScroll = false;
+    }
+    if (next === 'home' && changed) {
       focusHome = !scrollPositions.has('home');
     }
     page = next;
@@ -741,9 +763,8 @@ export function createMobilePresentation(ctx) {
       pendingMove = null;
       focusHome = false;
       clearTimeout(releaseTimer);
-      cancelAnimationFrame(focusFrame);
     }
-    document.body.dataset.mobilePage = page;
+    if (document.body.dataset.mobilePage !== page) document.body.dataset.mobilePage = page;
     refresh();
     if (phone.matches && changed && !(next === 'home' && focusHome)) {
       restoringScroll = true;
@@ -775,6 +796,7 @@ export function createMobilePresentation(ctx) {
         const b = event.target.closest('button');
         if (!b || !phone.matches) return;
         if (
+          !restoringScroll &&
           b.matches(
             '[data-mobile-nav],[data-mobile-action="navigate"],[data-mobile-action="search"],[data-pro-page]',
           )

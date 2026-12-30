@@ -40,8 +40,10 @@ test('500-title phone library records first render and long tasks and retains un
     ).observe({ type: 'longtask', buffered: true });
   });
   await openFixture(page, { payload: largeLibrary(), owner: 'large-library', persistWrites: true });
-  const session = await context.newCDPSession(page);
-  await session.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+  // Keep card identity and episode checks on WebKit. CPU throttling requires CDP.
+  const session =
+    info.project.name === 'iphone-chromium' ? await context.newCDPSession(page) : null;
+  await session?.send('Emulation.setCPUThrottlingRate', { rate: 4 });
   const result = await page.evaluate(async () => {
     const start = performance.now();
     document.querySelector('.at-mobile-nav [data-mobile-nav="library"]').click();
@@ -72,7 +74,7 @@ test('500-title phone library records first render and long tasks and retains un
   expect(result.initialCards).toBeLessThanOrEqual(60);
   await page.locator('#library-load-more').scrollIntoViewIfNeeded();
   await expect.poll(() => page.locator('#anime-grid .anime-card').count()).toBeGreaterThan(30);
-  await session.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+  await session?.send('Emulation.setCPUThrottlingRate', { rate: 1 });
   await page.evaluate(() => {
     for (let i = 0; i < 16; i++) document.getElementById('library-load-more').click();
   });

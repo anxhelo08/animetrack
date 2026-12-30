@@ -89,3 +89,38 @@ test('changing filters with overlapping titles never duplicates the retained car
   expect([...grid.children].map((node) => node.dataset.libraryId)).toEqual(['a', 'b']);
   list.destroy();
 });
+
+test('each new page builds just the new cards, still sanitizes them and patches selected status', () => {
+  const grid = document.createElement('div');
+  document.body.replaceChildren(grid);
+  const html = createHTML(window);
+  const built = [];
+  const rows = ['a', 'b', 'c', 'd', 'e'].map((id) => ({ id, title: id, status: 'watching' }));
+  const list = createLibraryList({
+    grid,
+    html,
+    batch: 2,
+    Observer: null,
+    cardHTML: ({ id, status }) => {
+      built.push(id);
+      return `<article><img src="/welcome/demon-slayer.jpg" onerror="bad()"><select><option value="watching" ${status === 'watching' ? 'selected' : ''}>Po shikoj</option><option value="paused" ${status === 'paused' ? 'selected' : ''}>Në pauzë</option></select></article>`;
+    },
+  });
+  list.render(rows, 'first-user');
+  const first = grid.querySelector('img');
+  list.append();
+  list.append();
+  expect(built).toEqual(['a', 'b', 'c', 'd', 'e']);
+  expect(grid.querySelector('[onerror]')).toBeNull();
+  expect(grid.querySelector('img')).toBe(first);
+  const select = grid.querySelector('select');
+  select.value = 'paused';
+  select.value = 'watching';
+  rows[0].status = 'paused';
+  list.render(rows, 'first-user');
+  expect(select.value).toBe('paused');
+  expect(grid.querySelector('img')).toBe(first);
+  list.render([], 'first-user');
+  expect(grid.childElementCount).toBe(0);
+  list.destroy();
+});

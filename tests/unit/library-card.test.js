@@ -40,3 +40,37 @@ for (const phone of [false, true])
     expect(d.releasedTotal).toHaveBeenCalledTimes(1);
     expect(d.percentage).toHaveBeenCalledTimes(1);
   });
+
+for (const phone of [false, true]) {
+  test(`movie actions track the film without an episode button on ${phone ? 'phone' : 'desktop'}`, () => {
+    const html = createHTML(window);
+    const card = createLibraryCard({
+      mediaKind: () => 'movie',
+      movieWatched: (a) => a.seen,
+      statusSelect: () => '<select data-status-select="film"><option>Po shikoj</option></select>',
+      STATUS: { watching: 'Po shikoj' },
+      count: () => 0,
+      releasedTotal: () => 1,
+      hasNewUnwatchedEpisode: () => false,
+      validPoster: () => '',
+      cover: () => '',
+      escapeHTML: html.escapeHTML,
+      phone: () => phone,
+      releaseYear: () => 2023,
+      percentClass: html.percentClass,
+    });
+    const movie = { id: 'film', title: 'Filmi <im>', status: 'watching' };
+    const root = document.createElement('div');
+    for (const seen of [false, true]) {
+      html.renderHTML(root, card({ ...movie, seen }));
+      expect(root.querySelector('.anime-card').dataset.media).toBe('movie');
+      expect(root.querySelector('[data-next]')).toBeNull();
+      expect(
+        root
+          .querySelector('[data-movie-' + (seen ? 'rewatch' : 'seen') + ']')
+          .getAttribute('aria-label'),
+      ).toContain(movie.title);
+      expect(root.querySelectorAll('[data-status-select]')).toHaveLength(1);
+    }
+  });
+}

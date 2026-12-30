@@ -107,6 +107,11 @@ for (const choice of ['E pashë tani', 'Kur doli', 'Zgjidh datën']) {
           : '#pro-nav-diary',
       )
       .click();
+    await expect(page.locator('.at132-count')).toContainText('26 shikime');
+    if (choice !== 'E pashë tani') {
+      // The backdated episode sorts after all 25 newer episodes on the previous day.
+      await page.locator('[data-pages="dated"] [data-step="1"]').first().click();
+    }
     await expect(page.locator('.at132-entry').filter({ hasText: 'Episodi 26' })).toContainText(
       '★ 8.0',
     );

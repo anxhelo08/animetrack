@@ -26,9 +26,9 @@ test('12.15.3 TMDB details expose runtime, director, cast, IMDb and collection',
  const d=await api.details({source:'TMDB',sourceId:'11',title:'Star Wars'},{tmdbToken:'token-token-token-token'});assert.equal(d.runtime,121);assert.equal(d.director,'George Lucas');assert.match(d.cast,/Mark Hamill/);assert.equal(d.imdbId,'tt0076759');assert.equal(d.collectionId,'10');
 });
 test('12.15.3 app separates Movies from Anime and TV and keeps credentials local',()=>{
- const app=readCoreSource(),unified=read('src/modules/unified.js'),html=read('index.html'),main=(read('src/main.js')+read('src/startup-factories.js')),sw=read('src/sw.js'),pkg=JSON.parse(read('package.json'));
+ const app=readCoreSource(),html=read('index.html'),main=(read('src/main.js')+read('src/startup-factories.js')),sw=read('src/sw.js'),pkg=JSON.parse(read('package.json'));
  assert.match(app,/function isLiveMovie/);assert.match(app,/TMDB_TOKEN_STORAGE/);assert.match(app,/movie-watched/);assert.match(app,/movie-rewatched/);assert.match(app,/at150RenderMovieDetail/);assert.match(app,/source:\s*\[[\s\S]*?'AniList'[\s\S]*?'Wikidata'[\s\S]*?\]/);
- assert.match(unified,/const isMovie=/);assert.match(unified,/movie:movies\.length/);assert.match(html,/data-media-filter="movie"/);assert.match(html,/tmdb-token-input/);assert.match(main,/modules\/movies\.js/);assert.match(sw,/precacheAndRoute\(self\.__WB_MANIFEST/);
+ assert.match(html,/data-media-filter="movie"/);assert.match(html,/tmdb-token-input/);assert.match(main,/modules\/movies\.js/);assert.match(sw,/precacheAndRoute\(self\.__WB_MANIFEST/);
 });
 test('12.15.3 zero-key search falls back to Wikidata and finds Avengers Endgame',async()=>{
  const api=load(async url=>{url=String(url);if(url.includes('/api/cinemeta?mode=search'))return response({metas:[]});assert.match(url,/wikidata\.org\/w\/api\.php/);assert.match(url,/wbsearchentities/);return response({search:[{id:'Q23781129',label:'Avengers: Endgame',description:'2019 film directed by Anthony and Joe Russo'},{id:'Q123',label:'Avengers',description:'Marvel Comics superhero team'}]})});

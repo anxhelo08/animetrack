@@ -60,15 +60,16 @@ window.ATMobile113=(function(){
   document.querySelector('#at113-library-search')?.addEventListener('search',e=>{libraryQuery=e.target.value;window.dispatchEvent(new CustomEvent('at113-library-search',{detail:libraryQuery}));});
  }
  document.addEventListener('click',e=>{const button=e.target.closest('[data-at117-sort]');if(!button)return;const sort=$('sort');if(!sort||!['updated','title','progress','rating','year-new','year-old'].includes(button.dataset.at117Sort))return;sort.value=button.dataset.at117Sort;sort.dispatchEvent(new Event('change',{bubbles:true}));});
- function libraryUpdate(){
+ function libraryUpdate(totals){
   const el=$('at113-library-head');if(!el)return;
-  const st=window.ATMobile113?.state?.()||{};const items=[...(st.anime||[]),...(st.tvShows||[])];
-  for(const [type,num] of Object.entries({all:items.length,watching:items.filter(a=>a.status==='watching').length,completed:items.filter(a=>a.status==='completed').length})){
-   const target=el.querySelector(`[data-at113-count="${type}"]`);if(target)target.textContent=String(num);
+  if(!totals){
+   const items=window.ATMobile113?.state?.()?.anime||[];
+   totals={all:items.length,watching:items.filter(a=>a.status==='watching').length,completed:items.filter(a=>a.status==='completed').length};
   }
+  for(const target of el.querySelectorAll('[data-at113-count]'))target.textContent=String(totals[target.dataset.at113Count]);
   const sort=$('sort');el.querySelectorAll('[data-at117-sort]').forEach(b=>b.classList.toggle('active',b.dataset.at117Sort===sort?.value));
   const field=$('at113-library-search');if(field&&document.activeElement!==field&&field.value!==libraryQuery)field.value=libraryQuery;
-  const title=el.querySelector('h2');if(title){const selected=document.querySelector('#library-status-strip [data-filter].active')?.dataset.filter||'all';title.textContent=({waiting:'Në pritje të sezonit të ri',watching:'Po shikoj',completed:'Të përfunduara',planning:'Në plan',paused:'Në pauzë',dropped:'Të lëna'})[selected]||'Biblioteka ime';}
+  const title=el.querySelector('h2');if(title)title.textContent=$('library-title')?.textContent||'Biblioteka ime';
  }
  function init(){mountLibrary();libraryUpdate();authControls();}
  return {init,enhanceEpisode,libraryUpdate,phone,signupReady,signup,state:null};

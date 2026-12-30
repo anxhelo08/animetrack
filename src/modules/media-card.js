@@ -35,7 +35,7 @@ export function MediaCard(item, options = {}) {
       ${options.meta ? `<small>${esc(options.meta)}</small>` : ''}
       ${options.chip ? `<span class="media-card-chip">${esc(options.chip)}</span>` : ''}
       ${variant === 'ContinueWatching' ? `<button type="button" class="media-card-mark" data-ios-action="advance" data-id="${esc(item.id)}" aria-label="Shëno episodin e radhës të ${esc(item.title)} si të parë">✓ Shëno si të parë</button>` : ''}
-      ${options.library ? `<div class="card-actions"><button type="button" class="ghost" data-detail="${esc(item.id)}">Detajet</button><button type="button" class="plus" data-next="${esc(item.id)}" aria-label="Shëno episodin tjetër të ${esc(item.title)}" ${options.canMark ? '' : 'disabled'}>+1</button></div>` : ''}
+      ${options.library ? options.actions : ''}
     </div></article>`;
 }
 
