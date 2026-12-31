@@ -6,7 +6,16 @@ import {createHTML} from "./modules/safe-html.js";
 import {safeAvatarURL} from "./modules/avatar.js";
 const {cloudConfig}=await import("./config.js");
 // Do not expose the legacy HTML if a stylesheet download fails.
-if (getComputedStyle(document.documentElement).getPropertyValue('--at-ui-ready').trim() !== '1') {
+const stylesReady = () => getComputedStyle(document.documentElement).getPropertyValue('--at-ui-ready').trim() === '1';
+if (!stylesReady() && document.readyState !== 'complete') {
+  const css = document.querySelector('link[rel="stylesheet"][href^="/assets/index."]');
+  if (css && !css.sheet) await new Promise(resolve => {
+    css.addEventListener('load', resolve, {once:true});
+    css.addEventListener('error', resolve, {once:true});
+    window.addEventListener('load', resolve, {once:true});
+  });
+}
+if (!stylesReady()) {
   document.dispatchEvent(new Event('at-startup-error'));
   throw new Error('The application stylesheet did not load.');
 }
