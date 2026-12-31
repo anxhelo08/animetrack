@@ -363,3 +363,26 @@ it('limits each shelf while searching all saved titles and keeping the same cont
   expect(query.value).toBe('Book 89');
   reading.hide();
 });
+
+it('keeps manual entry available and retries when only some catalogues returned no matches', async () => {
+  const { reading, state } = fixture();
+  const before = structuredClone(state);
+  searchReadingCatalog
+    .mockResolvedValueOnce({ items: [], partial: true, hasNext: false })
+    .mockResolvedValueOnce({ items: [], partial: false, hasNext: false });
+  try {
+    reading.switchTab('discover');
+    await vi.waitFor(() =>
+      expect(document.querySelector('[data-reading-action="retry"]')).toBeTruthy(),
+    );
+    expect(document.querySelector('.reading-empty [data-reading-action="manual"]')).toBeTruthy();
+    document.querySelector('[data-reading-action="retry"]').click();
+    await vi.waitFor(() =>
+      expect(document.querySelector('.reading-grid').getAttribute('aria-busy')).toBe('false'),
+    );
+    expect(document.querySelector('[data-reading-action="retry"]')).toBeNull();
+    expect(state).toEqual(before);
+  } finally {
+    reading.hide();
+  }
+});

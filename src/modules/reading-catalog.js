@@ -126,6 +126,7 @@ async function searchJikan(query, kind, page, signal, filters) {
   };
 }
 const searchCache = createRequestCache();
+export const retrySearchServer = () => searchCache.retryFailures();
 async function searchServer(q, kind, page, signal, filters) {
   if (typeof document === 'undefined') throw Error('Browser search only');
   const url =

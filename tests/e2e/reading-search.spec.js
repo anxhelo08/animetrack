@@ -21,6 +21,7 @@ for (const key of ['doom', 'player', 'tbate'])
       persistWrites: true,
       payload: { anime: [], history: [], readingLibrary: [], preferences: {} },
     });
+    test.setTimeout(60000); // Includes a full reload, separate from the three-second result budget.
     await page.route('https://graphql.anilist.co', (route) =>
       route.fulfill({ status: 503, json: {} }),
     );

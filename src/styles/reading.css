@@ -1577,9 +1577,6 @@
 }
 
 /* Keep the library and search primary; reveal supporting tools on demand. */
-.reading-navigation {
-  align-items: start;
-}
 .reading-extra {
   margin-left: auto;
 }
@@ -1594,8 +1591,35 @@
   flex-wrap: wrap;
   gap: 12px;
 }
-.reading-extra .reading-scope {
-  margin: 8px 0;
+.reading-navigation {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.reading-navigation .reading-tabs {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+@media (max-width: 760px), (max-width: 960px) and (max-height: 500px) {
+  .reading-navigation .reading-scope {
+    order: 2;
+  }
+  .reading-navigation .reading-tabs {
+    flex: 1;
+  }
+  .reading-navigation .reading-tabs button {
+    gap: 4px;
+    padding: 6px 3px;
+  }
+  .reading-navigation .reading-extra summary {
+    padding: 12px 4px;
+    font-size: 12px;
+  }
+  .reading-navigation .reading-extra[open] {
+    width: 100%;
+  }
 }
 .reading-extra .reading-tools {
   display: block;

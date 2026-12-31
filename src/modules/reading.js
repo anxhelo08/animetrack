@@ -9,6 +9,7 @@ import {
 } from '../core/reading-model.js';
 import {
   searchReadingCatalog,
+  retrySearchServer,
   refreshReadingCatalog,
   readingRelations,
 } from './reading-catalog.js';
@@ -307,7 +308,7 @@ export function createReading(ctx) {
   }
   function discover() {
     const recommended = tab === 'recommendations';
-    return `<form id="reading-search-form" class="reading-toolbar"><label class="reading-search">${navIcon('explore')}<input type="search" id="reading-query" placeholder="Kërko manga ose manhwa…" aria-label="Kërko manga ose manhwa" maxlength="100" value="${esc(query)}"></label><button class="primary" type="submit">Kërko</button></form>${advancedFilters()}${recommended ? '<p class="reading-volume-note">Nga zhanret e titujve që lexon, vlerëson ose ruan si të preferuar. Titujt në bibliotekë përjashtohen.</p>' : ''}<div class="reading-results-meta" role="status">${busy ? (results.length ? results.length + ' tituj · ' + esc(catalogProvider) + ' · Po kontrolloj burimet e tjera…' : 'Po kërkoj në katalog…') : error ? 'Katalogu nuk u arrit. Leximet e tua janë të ruajtura.' : `${query ? 'Rezultatet për “' + esc(query) + '”' : recommended ? 'Rekomanduar për ty' : tab === 'latest' ? 'Përditësuar së fundmi në WeebCentral' : 'Në trend tani'} · ${esc(catalogProvider)} · ${results.length} tituj`}${error ? button('retry', 'Provo përsëri') : ''}</div><div class="reading-grid" aria-busy="${busy && !results.length}">${results.map(card).join('') || (busy ? Array.from({ length: 6 }, () => '<div class="reading-skeleton" aria-hidden="true"></div>').join('') : error ? '' : '<section class="reading-empty"><h3>Nuk u gjet titull</h3><p>Ndrysho filtrat ose provo një emër tjetër.</p>' + (kind !== 'all' ? button('scope', 'Kërko në Manga + Manhwa', 'all', 'primary') : '') + button('manual', '+ Shto vetë') + '</section>')}</div>${hasNext ? `<div class="reading-more">${button('more', busy ? 'Po ngarkoj…' : 'Shfaq më shumë', '', 'ghost', busy ? 'disabled' : '')}</div>` : ''}`;
+    return `<form id="reading-search-form" class="reading-toolbar"><label class="reading-search">${navIcon('explore')}<input type="search" id="reading-query" placeholder="Kërko manga ose manhwa…" aria-label="Kërko manga ose manhwa" maxlength="100" value="${esc(query)}"></label><button class="primary" type="submit">Kërko</button></form>${advancedFilters()}${recommended ? '<p class="reading-volume-note">Nga zhanret e titujve që lexon, vlerëson ose ruan si të preferuar. Titujt në bibliotekë përjashtohen.</p>' : ''}<div class="reading-results-meta" role="status">${busy ? (results.length ? results.length + ' tituj · ' + esc(catalogProvider) + ' · Po kontrolloj burimet e tjera…' : 'Po kërkoj në katalog…') : error === 'partial' ? 'Nuk u gjet titull. Disa burime nuk u përgjigjën.' : error ? 'Katalogu nuk u arrit. Leximet e tua janë të ruajtura.' : `${query ? 'Rezultatet për “' + esc(query) + '”' : recommended ? 'Rekomanduar për ty' : tab === 'latest' ? 'Përditësuar së fundmi në WeebCentral' : 'Në trend tani'} · ${esc(catalogProvider)} · ${results.length} tituj`}${error ? button('retry', 'Provo përsëri') : ''}</div><div class="reading-grid" aria-busy="${busy && !results.length}">${results.map(card).join('') || (busy ? Array.from({ length: 6 }, () => '<div class="reading-skeleton" aria-hidden="true"></div>').join('') : error && error !== 'partial' ? '' : '<section class="reading-empty"><h3>Nuk u gjet titull</h3><p>Ndrysho filtrat ose provo një emër tjetër.</p>' + (kind !== 'all' ? button('scope', 'Kërko në Manga + Manhwa', 'all', 'primary') : '') + button('manual', '+ Shto vetë') + '</section>')}</div>${hasNext ? `<div class="reading-more">${button('more', busy ? 'Po ngarkoj…' : 'Shfaq më shumë', '', 'ghost', busy ? 'disabled' : '')}</div>` : ''}`;
   }
   function releases() {
     const list = scopedRows().filter(
@@ -342,7 +343,7 @@ export function createReading(ctx) {
       ['activity', 'Ditari i leximit'],
       ['integration', 'Manga Sync'],
     ];
-    return `<nav class="reading-mobile-switch" aria-label="Lloji i bibliotekës"><button type="button" data-pro-page="library">Anime dhe seriale</button><button type="button" data-pro-page="reading" aria-current="page">Manga &amp; Manhwa</button></nav><div class="reading-navigation"><nav class="reading-tabs" aria-label="Seksionet Manga dhe Manhwa">${main.map(([id, text, icon]) => button('tab', navIcon(icon) + text, id, tab === id ? 'active' : '', `aria-current="${tab === id ? 'page' : 'false'}"`)).join('')}</nav><details class="reading-extra"><summary>Më shumë</summary><div class="reading-scope" role="group" aria-label="Biblioteka Manga ose Manhwa">${[
+    return `<nav class="reading-mobile-switch" aria-label="Lloji i bibliotekës"><button type="button" data-pro-page="library">Anime dhe seriale</button><button type="button" data-pro-page="reading" aria-current="page">Manga &amp; Manhwa</button></nav><div class="reading-navigation"><nav class="reading-tabs" aria-label="Seksionet Manga dhe Manhwa">${main.map(([id, text, icon]) => button('tab', navIcon(icon) + text, id, tab === id ? 'active' : '', `aria-current="${tab === id ? 'page' : 'false'}"`)).join('')}</nav><div class="reading-scope" role="group" aria-label="Biblioteka Manga ose Manhwa">${[
       ['all', 'Të gjitha'],
       ['manga', 'Manga'],
       ['manhwa', 'Manhwa'],
@@ -352,7 +353,7 @@ export function createReading(ctx) {
       )
       .join(
         '',
-      )}</div><label class="reading-tools"><span class="sr-only">Mjete dhe zbulime</span><select id="reading-tools" aria-label="Mjete dhe zbulime"><option value="">Më shumë</option>${more.map(([id, text]) => `<option value="${id}" ${tab === id ? 'selected' : ''}>${text}</option>`).join('')}</select></label><a class="reading-source-directory" href="https://weebcentral.com/" target="_blank" rel="noopener noreferrer">WeebCentral ↗</a></details></div>`;
+      )}</div><details class="reading-extra"><summary>Më shumë</summary><label class="reading-tools"><span class="sr-only">Mjete dhe zbulime</span><select id="reading-tools" aria-label="Mjete dhe zbulime"><option value="">Më shumë</option>${more.map(([id, text]) => `<option value="${id}" ${tab === id ? 'selected' : ''}>${text}</option>`).join('')}</select></label><a class="reading-source-directory" href="https://weebcentral.com/" target="_blank" rel="noopener noreferrer">WeebCentral ↗</a></details></div>`;
   }
   function activity() {
     const events = scopedRows()
@@ -845,6 +846,7 @@ export function createReading(ctx) {
             );
       if (controller !== token || requestOwner !== (ctx.user()?.id || 'guest') || !active) return;
       accept(result);
+      if (result.partial && !results.length) error = 'partial';
       page = next;
       hasNext = result.hasNext;
     } catch (err) {
@@ -931,7 +933,6 @@ export function createReading(ctx) {
       retryCatalogRequests();
       retryWeebCentral();
       attempted.clear();
-      for (const row of scopedRows()) attempted.delete(row.id);
       void autoCheck(true);
       return;
     }
@@ -1055,6 +1056,7 @@ export function createReading(ctx) {
       return;
     }
     if (op === 'retry') {
+      retrySearchServer();
       retryCatalogRequests();
       retryWeebCentral();
       void search();

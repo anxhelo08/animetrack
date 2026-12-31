@@ -26,14 +26,16 @@ const rows = normalizeReadingLibrary([
 test('reading destinations retain Manga or Manhwa scope and calendar publication meaning', async ({
   page,
 }, info) => {
-  test.skip(info.project.name.startsWith('iphone'), 'Reading remains desktop only');
+  const phone = info.project.name.startsWith('iphone');
   await openFixture(page, {
     payload: { anime: [], history: [], readingLibrary: rows, preferences: {} },
   });
-  await page.locator('#pro-nav-reading').click();
+  test.setTimeout(60000); // Includes accessibility audit and screenshots at three widths.
+  if (phone) {
+    await page.locator('[data-mobile-nav="library"]').click();
+    await page.locator('#library-view [data-pro-page="reading"]').click();
+  } else await page.locator('#pro-nav-reading').click();
   await expect(page.locator('.reading-tabs [data-reading-action="tab"]')).toHaveCount(2);
-  if (!(await page.locator('.reading-extra').evaluate((el) => el.open)))
-    await page.locator('.reading-extra > summary').click();
   await page.locator('.reading-scope [data-id="manhwa"]').click();
   await expect(page.locator('.reading-card')).toHaveCount(1);
   await expect(page.locator('.reading-card')).toContainText('Manhwa Story');
@@ -43,8 +45,6 @@ test('reading destinations retain Manga or Manhwa scope and calendar publication
   await expect(page.locator('.reading-calendar')).toContainText('Manhwa Story');
   await expect(page.locator('.reading-calendar')).toContainText('Zbuluar në katalog');
   await expect(page.locator('.reading-calendar')).not.toContainText('Manga Story');
-  if (!(await page.locator('.reading-extra').evaluate((el) => el.open)))
-    await page.locator('.reading-extra > summary').click();
   await page.locator('.reading-scope [data-id="manga"]').click();
   await expect(page.locator('.reading-calendar')).toContainText('Publikuar në burim');
   await page.locator('#reading-calendar-month').fill('2026-10');
@@ -67,7 +67,7 @@ test('reading destinations retain Manga or Manhwa scope and calendar publication
     .withTags(['wcag2a', 'wcag2aa'])
     .analyze();
   expect(audit.violations).toEqual([]);
-  for (const width of [1440, 1024, 800]) {
+  for (const width of phone ? [320, 390, 430] : [1440, 1024, 800]) {
     await page.setViewportSize({ width, height: 1000 });
     expect(
       await page
@@ -131,8 +131,6 @@ test('fast search results remain usable while another catalog is delayed or bloc
   );
   await page.locator('#pro-nav-reading').click();
   await page.locator('.reading-tabs [data-id="discover"]').click();
-  if (!(await page.locator('.reading-extra').evaluate((el) => el.open)))
-    await page.locator('.reading-extra > summary').click();
   await page.locator('.reading-scope [data-id="manhwa"]').click();
   await page.locator('#reading-query').fill('Reader');
   await expect(page.locator('.reading-card')).toHaveCount(2);
