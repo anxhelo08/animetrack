@@ -1,3 +1,5 @@
+import { seriesProgress } from '../core/series-progress.js';
+import { titleCatalogLinks } from '../core/library-discovery.js';
 import { syncPresentation } from './sync-presentation.js';
 import { navIcon } from './nav-icons.js';
 import { createMobilePresentation } from './mobile-presentation.js';
@@ -60,21 +62,22 @@ export function createProductExperience(ctx) {
   };
   const empty = (title, text, action = 'search', label = 'Kërko një titull') =>
     `<section class="product-empty"><h2>${esc(title)}</h2><p>${esc(text)}</p><button type="button" class="primary" data-product-action="${action}">${esc(label)}</button></section>`;
+  function markCurrent(node, active) {
+    node.classList.toggle('active', active);
+    if (active && node.getAttribute('aria-current') !== 'page')
+      node.setAttribute('aria-current', 'page');
+    else if (!active && node.hasAttribute('aria-current')) node.removeAttribute('aria-current');
+  }
   function navigation(next = page) {
     page = next;
     const selected = primaryPage(page);
     for (const [name, id] of primary) {
       const node = $(id);
       if (!node) continue;
-      node.classList.toggle('active', name === selected);
-      if (name === selected) node.setAttribute('aria-current', 'page');
-      else node.removeAttribute('aria-current');
+      markCurrent(node, name === selected);
     }
     document.querySelectorAll('[data-mobile-nav]').forEach((node) => {
-      const active = node.dataset.mobileNav === (selected === 'reading' ? 'library' : selected);
-      node.classList.toggle('active', active);
-      if (active) node.setAttribute('aria-current', 'page');
-      else node.removeAttribute('aria-current');
+      markCurrent(node, node.dataset.mobileNav === (selected === 'reading' ? 'library' : selected));
     });
     const visible = groups[selected] || [];
     $('product-tools')
@@ -273,12 +276,13 @@ export function createProductExperience(ctx) {
       total = ctx.releasedTotal(a),
       pct = ctx.percent(a);
     const season = next ? ctx.seasonNumber(a, next.season) : 0;
+    const progress = !movie && seriesProgress(a, ctx.released);
     const summary = document.createElement('section');
     summary.className = 'product-progress';
     summary.setAttribute('aria-label', 'Progresi yt');
     window.ATHTML.renderHTML(
       summary,
-      `<div><span class="eyebrow">PROGRESI YT</span><h3>${movie ? (a.status === 'completed' ? 'Filmi është parë' : 'Filmi është në listë') : `${n} nga ${total || '?'} episode të parë`}</h3><p>${next ? (movie ? 'Hap filmin' : `Në radhë: ${season ? 'Sezoni ' + season + ' · ' : ''}Episodi ${next.n}`) : total ? 'Je në hap me episodet e transmetuara.' : 'Ende nuk ka episode të transmetuara.'}</p></div>${next ? `<button type="button" class="primary" data-product-action="resume" data-id="${esc(id)}">${movie ? 'Hap filmin' : 'Episodi i radhës'}</button>` : ''}<div class="product-meter" role="progressbar" aria-label="Progresi i shikimit" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.max(0, Math.min(100, pct))}"><span class="${window.ATHTML.percentClass(pct, 'w')}"></span></div>`,
+      `<div><strong class="detail-progress-title">${esc(a.title)}</strong><h3>${movie ? (a.status === 'completed' ? 'Filmi është parë' : 'Filmi është në listë') : `${n} nga ${total || '?'} episode të parë`}</h3><p>${next ? (movie ? 'Hap filmin' : `Në radhë: ${season ? 'Sezoni ' + season + ' · ' : ''}Episodi ${next.n}`) : progress ? esc(progress.label) : total ? 'Je në hap me episodet e transmetuara.' : 'Ende nuk ka episode të transmetuara.'}</p></div>${next ? `<button type="button" class="primary" data-product-action="resume" data-id="${esc(id)}">${movie ? 'Hap filmin' : 'Episodi i radhës'}</button>` : ''}<div class="product-meter" role="progressbar" aria-label="Progresi i shikimit" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.max(0, Math.min(100, pct))}"><span class="${window.ATHTML.percentClass(pct, 'w')}"></span></div>`,
     );
     root.prepend(summary);
     for (const node of root.querySelectorAll('.details-section')) {
@@ -294,8 +298,6 @@ export function createProductExperience(ctx) {
     for (const [selector, label] of [
       ['.synopsis', 'Përshkrimi'],
       ['.detail-synopsis', 'Përshkrimi'],
-      ['.at133-watch', 'Ku mund ta shoh?'],
-      ['.at134-rich', 'Aktorët dhe krijuesit'],
     ]) {
       const node = root.querySelector(selector);
       if (!node || node.closest('.product-secondary')) continue;
@@ -307,6 +309,47 @@ export function createProductExperience(ctx) {
       box.append(heading, node);
     }
     mobile.detail(id);
+    // Reserve the final position before either optional module resolves.
+    // The two requests can complete in either order, including after a tab change.
+    for (const [key, tab, label] of [
+      ['watch', 'overview', 'Ku mund ta shoh?'],
+      ['cast', 'cast', 'Aktorët dhe krijuesit'],
+    ]) {
+      const panel = root.querySelector(`[data-mobile-panel="${tab}"]`);
+      const box = document.createElement('details');
+      box.className = 'product-secondary';
+      box.dataset.detailSlot = key;
+      box.open = !!panel && key === 'cast';
+      const heading = document.createElement('summary');
+      heading.textContent = label;
+      box.append(heading);
+      if (panel) panel.append(box);
+      else root.querySelector('.seasons-topline,.at150-movie-stats')?.before(box);
+      if (!box.isConnected) root.append(box);
+    }
+    if (movie) return;
+    const links = titleCatalogLinks(a);
+    const panel = root.querySelector('[data-mobile-panel="overview"]');
+    const tools = document.createElement('div');
+    tools.className = 'detail-title-tools';
+    const description = progress ? esc(progress.label + ' · ' + progress.detail) : '';
+    window.ATHTML.renderHTML(
+      tools,
+      `<div>${panel ? `<strong>${esc(a.title)}</strong><p>${n} nga ${total || '?'} episode të parë</p>` : ''}${description ? `<p>${panel || next ? description : esc(progress.detail)}</p>` : ''}</div>
+      ${links.length ? `<nav aria-label="Burimet e titullit">${links.map((link) => `<a href="${esc(link.url)}">${esc(link.name)}</a>`).join('')}</nav>` : ''}
+      <button type="button" class="ghost" data-title-copy="${esc(a.id)}">Kopjo titullin</button>`,
+    );
+    for (const link of tools.querySelectorAll('a')) {
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+    }
+    if (panel) {
+      tools.classList.add('title-workspace-summary');
+      panel.prepend(tools);
+    } else {
+      summary.classList.add('title-workspace-summary');
+      summary.append(tools);
+    }
   }
   function mount() {
     ctx.subscribe?.((_state, event) => {

@@ -133,7 +133,7 @@ window.ATWatch133=function ATWatch133(ctx){
  async function attach(root,anime,part){
   if(!root||!anime)return;root.querySelector('.at133-watch')?.remove();
   const host=document.createElement('div');window.ATHTML.renderHTML(host,detailShell(anime,part));const section=host.firstElementChild,anchor=root.querySelector('.seasons-topline')||root.querySelector('.at150-movie-stats')||root.firstElementChild;
-  const panel=root.querySelector('[data-mobile-panel="overview"]');
+  const panel=root.querySelector('[data-detail-slot="watch"]')||root.querySelector('[data-mobile-panel="overview"]');
   if(panel)panel.append(section);else if(anchor?.parentNode)anchor.parentNode.insertBefore(section,anchor);else root.append(section);
   const body=section.querySelector('.at133-result'),select=section.querySelector('[data-at133-region]');let sequence=0;
   const paint=async force=>{

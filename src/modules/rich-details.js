@@ -180,7 +180,9 @@ window.ATRich134=function ATRich134(ctx){
   const host=document.createElement('div');window.ATHTML.renderHTML(host,shell());
   const section=host.firstElementChild,anchor=root.querySelector('.at133-watch')||root.querySelector('.seasons-topline')||root.querySelector('.at150-movie-stats')||root.firstElementChild;
   const panel=root.querySelector('[data-mobile-panel="cast"]');
-  if(panel){panel.querySelector('[data-mobile-cast-empty]')?.remove();panel.prepend(section)}else if(anchor?.parentNode)anchor.parentNode.insertBefore(section,anchor);else root.append(section);
+  const slot=root.querySelector('[data-detail-slot="cast"]');
+  panel?.querySelector('[data-mobile-cast-empty]')?.remove();
+  if(slot)slot.append(section);else if(panel)panel.prepend(section);else if(anchor?.parentNode)anchor.parentNode.insertBefore(section,anchor);else root.append(section);
   const body=section.querySelector('.at134-body'),seq=++requestSeq;
   const paint=async force=>{window.ATHTML.renderHTML(body,'<div class="at134-loading"><span></span><div><strong>Po ngarkohen njerëzit…</strong><small>Cast, staff dhe filmografia.</small></div></div>');try{const data=await loadTitle(a,part,{force});if(seq===requestSeq&&section.isConnected)window.ATHTML.renderHTML(body,titleHTML(data))}catch(err){console.warn('Rich Details',err);if(seq===requestSeq&&section.isConnected)window.ATHTML.renderHTML(body,'<div class="at134-empty">Detajet e avancuara nuk u ngarkuan. Provo rifresko.</div>')}};
   section.querySelector('[data-at134-refresh]')?.addEventListener('click',()=>void paint(true));

@@ -105,12 +105,17 @@ test('failed persistence rolls back progress without successful episode feedback
   await page.evaluate(() => {
     const original = Storage.prototype.setItem;
     Storage.prototype.setItem = function (key, value) {
-      if (String(key).startsWith('animetrack_user_'))
+      // Only fail the target episode write. A background catalogue save may finish first.
+      if (
+        key === 'animetrack_user_accessibility-test' &&
+        window.ATMobile113.state().anime[0].seasons[0].watched.includes(1)
+      )
         throw new DOMException('Full', 'QuotaExceededError');
       return original.call(this, key, value);
     };
   });
   await mark(page, info);
+  await expect(page.locator('#at128-storage-warning')).toBeVisible();
   expect(await watched(page)).toEqual([]);
   await expect(page.locator('.release-feedback')).toBeHidden();
 });

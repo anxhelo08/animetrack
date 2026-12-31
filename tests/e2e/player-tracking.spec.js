@@ -50,7 +50,7 @@ test('detail tabs keep resume visible and save personal notes', async ({ page },
   await expect(page.locator('.detail-section-tabs')).toBeVisible();
   await page.locator('[data-detail-section="notes"]').click();
   await page.locator('[name="personalNotes"]').fill('My personal notes');
-  await page.locator('.detail-personal-notes button').click();
+  await page.locator('.detail-personal-notes button[type="submit"]').click();
   expect(await page.evaluate(() => window.ATMobile113.state().anime[0].notes)).toBe(
     'My personal notes',
   );

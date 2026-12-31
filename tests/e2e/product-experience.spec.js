@@ -81,9 +81,9 @@ test('primary destinations retain secondary tools and details put progress first
   if (mobile) {
     await expect(page.locator('#detail-body > :first-child')).toHaveClass(/mobile-detail-hero/);
     await expect(page.locator('.mobile-detail-cta')).toContainText('Vazhdo');
-    await expect(page.locator('.mobile-watch-next')).toContainText('WATCH NEXT');
+    await expect(page.locator('.mobile-watch-next')).toContainText('Episodi i radhës');
   } else {
-    await expect(page.locator('#detail-body > :first-child')).toHaveClass('product-progress');
+    await expect(page.locator('#detail-body > :first-child')).toHaveClass(/\bproduct-progress\b/);
     await expect(page.locator('.product-progress')).toContainText('23 nga 65');
     await expect(page.locator('.product-progress')).toContainText('Episodi');
   }

@@ -90,7 +90,7 @@ export function createDetailNavigation(ctx) {
           child.matches('.detail-personal-notes') || !!child.querySelector('[data-movie-notes]');
         const episodes = child.matches(episodeSelector) || !!child.querySelector('.episode-list');
         const related =
-          child.matches('.at134-rich,#pro-rewatch') ||
+          child.matches('.at134-rich,#pro-rewatch,[data-detail-slot="cast"]') ||
           !!child.querySelector('#movie-collection') ||
           child.classList.contains('at131-franchise');
         child.hidden =
