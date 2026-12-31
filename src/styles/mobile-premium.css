@@ -2649,3 +2649,30 @@
   #mobile-browse .mobile-browse-grid > button:nth-child(-n+3) strong { font-size: 14px; }
   .at-profile-header .at-profile-banner { padding: 12px; min-height: 0; }
 }
+
+/* The marker follows the active destination without changing button geometry. */
+@media (max-width: 760px), (max-width: 960px) and (max-height: 500px) {
+  body.at-ios-enabled .at-mobile-nav {
+    --start: max(8px, env(safe-area-inset-left));
+    --step: calc((100% - var(--start) - max(8px, env(safe-area-inset-right)) + 2px) / 5);
+    gap: 2px;
+  }
+  .at-mobile-nav:has([aria-current="page"])::before {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+    top: 0;
+    left: calc(var(--start) - 1px);
+    width: var(--step);
+    height: 3px;
+    background: linear-gradient(var(--purple),var(--purple)) center/30px 100% no-repeat;
+    transform: translateX(var(--destination, 0%));
+  }
+  .at-mobile-nav:has(button:nth-child(2)[aria-current="page"]) { --destination: 100%; }
+  .at-mobile-nav:has(button:nth-child(3)[aria-current="page"]) { --destination: 200%; }
+  .at-mobile-nav:has(button:nth-child(4)[aria-current="page"]) { --destination: 300%; }
+  .at-mobile-nav:has(button:nth-child(5)[aria-current="page"]) { --destination: 400%; }
+  @media (prefers-reduced-motion: no-preference) {
+    .at-mobile-nav::before {transition: transform .18s ease-out;}
+  }
+}

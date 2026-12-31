@@ -2,8 +2,7 @@
 window.ATiPhone=function ATiPhone(ctx){
  const esc=ctx.esc;
  const state=()=>ctx.state();
- const STALE_MS=7*86400000;
- const DAY_MS=86400000;
+ const DAY_MS=86400000,STALE_MS=7*DAY_MS;
  let tab='watch',recentFilter='unseen',viewMode='list',upcomingWindow=7,limit=10,dismissed=false,lastUser='',lastWatch=null,syncing=false,syncMessage='',showHistory=true,historyExpanded=false;
  const userKey=()=>`animetrack_ios_install_${ctx.user()?.id||'guest'}`;
  const ios=()=>/iPhone|iPad|iPod/i.test(navigator.userAgent);
@@ -65,7 +64,7 @@ window.ATiPhone=function ATiPhone(ctx){
    const anime=(state().anime||[]).find(a=>a.id===(event.anime?.id||event.animeId));
    const season=anime?.seasons?.find(s=>s.id===(event.localSeason?.id||event.seasonId));
    const n=Number(event.localEpisode||event.seasonEpisode||event.episode),when=Number(event.when);
-   if(!anime||!season||!Number.isInteger(n)||n<1||n>ctx.released(season)||!Number.isFinite(when)||when>now||when<now-7*DAY_MS)continue;
+   if(!anime||!season||!Number.isInteger(n)||n<1||n>ctx.released(season)||!Number.isFinite(when)||when>now||when<now-STALE_MS)continue;
    const key=anime.id+'|'+season.id+'|'+n;if(seen.has(key))continue;seen.add(key);
    const watched=season.watched?.includes(n)||false;
    const ep=season.episodes?.find(x=>x.number===n);
@@ -204,7 +203,9 @@ window.ATiPhone=function ATiPhone(ctx){
   const el=document.createElement('div');el.id='at-iphone-feed';home.insertBefore(el,home.firstChild);document.body.classList.add('at-ios-enabled');
  }
  function refresh(){
-  if(window.matchMedia?.('(max-width:760px), (max-width:960px) and (max-height:500px)')?.matches&&ctx.el('mobile-home'))return;
+  // The shared advance/undo actions can also run when this fallback is hidden.
+  const phone=window.matchMedia?.('(max-width:760px), (max-width:960px) and (max-height:500px)')?.matches;
+  if(ctx.el(phone?'mobile-home':'at-home-main'))return;
   const node=ctx.el('at-iphone-feed');if(!node)return;
   try{window.ATHTML.renderHTML(node,render())}catch(err){console.warn('iPhone feed failed to render',err);window.ATHTML.renderHTML(node,'<section class="at-ios-empty" role="alert"><span>✦</span><h3>Nuk u ngarkuan episodet</h3><p>Mund të ketë një problem të përkohshëm me të dhënat. Provo përsëri ose hap Bibliotekën; progresi yt ruhet.</p><button type="button" data-ios-action="retry">Riprovo ↻</button></section>');}
  }

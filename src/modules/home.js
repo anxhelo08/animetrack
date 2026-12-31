@@ -1,4 +1,4 @@
-/* AnimeTrack 10.2 — action-oriented home. Legacy home nodes remain mounted for compatibility. */
+/* AnimeTrack 10.2 — action-oriented home. Use a single ordered queue per render. */
 window.ATHome=function ATHome(ctx){
  const esc=ctx.esc,anime=()=>ctx.state().anime||[],DAY=86400000;
  let sort='recent',selection='',cycle=-1,owner='',query='',limit=6,lastWatch=null;
@@ -14,7 +14,8 @@ window.ATHome=function ATHome(ctx){
  const dateTime=ms=>new Date(ms).toLocaleDateString('sq-AL',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
  const stamp=a=>Date.parse(a?.updatedAt||a?.createdAt||'')||0;
  function syncOwner(){const id=String(ctx.user()?.id||'guest');if(owner!==id){owner=id;selection='';cycle=-1;sort='recent';query='';limit=6;lastWatch=null}}
- function candidates(){return anime().filter(a=>['watching','waiting'].includes(a.status)&&ready(a)>0&&next(a))}
+ function candidates(){return anime().filter(a=>(['watching','waiting'].includes(a.status)||
+  (a.status==='completed'&&ctx.canResumeCompleted?.(a)))&&ready(a)>0&&next(a))}
  function ordered(){
   const xs=candidates().slice();
   if(sort==='few')xs.sort((a,b)=>ready(a)-ready(b)||stamp(b)-stamp(a));
@@ -23,9 +24,9 @@ window.ATHome=function ATHome(ctx){
   else xs.sort((a,b)=>stamp(b)-stamp(a));
   return xs;
  }
- function focus(){
+ function focus(eligible){
   syncOwner();
-  const eligible=ordered();
+  eligible??=ordered();
   return eligible.find(a=>a.id===selection)||qids().map(byId).find(a=>a&&a.status==='watching'&&next(a))||eligible[0]||anime().filter(a=>a.status==='planning')[0]||null;
  }
  function img(a,cls=''){const url=poster(a);return url?`<img class="${cls}" loading="lazy" decoding="async" fetchpriority="low" referrerpolicy="no-referrer" src="${esc(url)}" alt="Posteri i ${esc(a.title)}">`:`<span class="at-h2-poster-empty">✦</span>`}
@@ -41,9 +42,9 @@ window.ATHome=function ATHome(ctx){
   const info=ctx.liveStatus?.()||{},status=info.busy?'Po kontrollohen të dhënat…':info.failed?'Disa burime nuk u arritën':info.at?'Orari u kontrollua '+dateTime(info.at):'Orari ende pa kontroll';
   return `<div class="at-h4-shortcuts"><div class="at-h4-shortcut-list"><button type="button" data-home-action="lineup-scroll">▶ Po shikoj</button><button type="button" data-home-action="recent-scroll">● Sapo dolën</button><button type="button" data-pro-page="recommendations">✦ Për ty</button><button type="button" data-pro-page="calendar">◷ Kalendari</button></div><div class="at-h4-sync"><span class="at-h4-sync-dot" aria-hidden="true"></span><span>${esc(status)} · Përditësim automatik kur aplikacioni është aktiv</span><button type="button" data-home-action="sync-now" aria-label="Kontrollo tani për episode dhe të dhëna të reja">↻ Kontrollo</button></div></div>`;
  }
- function feature(){
-  const a=focus();if(!a)return `<div class="at-h3-feature at-h3-feature-empty"><span class="at-h2-kicker">EPISODI I RADHËS</span><h3>Historia jote nis këtu ✦</h3><p>Kërko një anime dhe vendose te “Po shikoj”. AnimeTrack do ta mbajë mend automatikisht episodin ku e le.</p><button type="button" class="at-h2-btn primary" data-home-action="find">⌕ Kërko një anime</button></div>`;
-  const nx=next(a),seas=nx?seasonNo(a,nx.season):null,pct=ctx.percent(a),n=ctx.count(a),total=ctx.releasedTotal(a),left=ready(a),hasNext=!!nx;
+ function feature(eligible){
+  const a=focus(eligible);if(!a)return `<div class="at-h3-feature at-h3-feature-empty"><span class="at-h2-kicker">EPISODI I RADHËS</span><h3>Historia jote nis këtu ✦</h3><p>Kërko një anime dhe vendose te “Po shikoj”. AnimeTrack do ta mbajë mend automatikisht episodin ku e le.</p><button type="button" class="at-h2-btn primary" data-home-action="find">⌕ Kërko një anime</button></div>`;
+  const nx=next(a),pct=ctx.percent(a),n=ctx.count(a),total=ctx.releasedTotal(a),left=ready(a),hasNext=!!nx;
   const season=nx?.season,available=season?ctx.released(season):0,episodePills=[];
   if(nx&&season&&!movie(season))for(let ep=nx.n;ep<=Math.min(available,nx.n+3);ep++)episodePills.push(`<button type="button" class="at-h3-ep-pill ${ep===nx.n?'next':''}" data-home-action="open-release" data-id="${esc(a.id)}" data-season="${esc(season.id)}" data-ep="${ep}"><span>EP</span><b>${ep}</b>${ep===nx.n?'<small>RADHA</small>':''}</button>`);
   return `<article class="at-h3-feature">
@@ -57,12 +58,12 @@ window.ATHome=function ATHome(ctx){
    </div>
   </article>`;
  }
- function session(){
-  const queued=qids().map(byId).filter(Boolean),eligible=ordered();
+ function session(eligible){
+  const queued=qids().map(byId).filter(Boolean);
   return `<div class="at-h2-session"><div class="at-h2-section-title"><div><span class="at-h2-kicker">SESIONI IM</span><h3>Sesioni i sotëm</h3><p>Zgjidh deri në 6 anime për t’i pasur gati.</p></div><button type="button" class="at-h2-plain" data-home-action="surprise" ${eligible.length?'':'disabled'}>✦ Më surprizo</button></div><div class="at-h2-session-list">${queued.length?queued.map((a,i)=>`<div class="at-h2-session-row"><span class="at-h2-session-num">${String(i+1).padStart(2,'0')}</span><button type="button" class="at-h2-session-cover" data-home-action="choose" data-id="${esc(a.id)}">${img(a)}</button><button type="button" class="at-h2-session-name" data-home-action="choose" data-id="${esc(a.id)}"><strong>${esc(a.title)}</strong><small>${next(a)?esc(nextLabel(a,next(a))):ready(a)?ready(a)+' episode gati':'Hap sezonet'}</small></button><button type="button" class="at-h2-row-remove" data-home-action="queue-toggle" data-id="${esc(a.id)}" aria-label="Hiqe ${esc(a.title)} nga sesioni">×</button></div>`).join(''):`<div class="at-h2-session-empty"><span>✦</span><strong>Sesioni yt është bosh</strong><p>Shto anime nga “Gati për t’u parë” për të krijuar listën e mbrëmjes.</p></div>`}</div><div class="at-h2-session-foot"><span>${queued.length}/6 anime</span>${queued.length?'<button data-home-action="queue-clear" type="button">Pastro listën</button>':'<button data-home-action="lineup-scroll" type="button">Zgjidh nga Watching ↓</button>'}</div></div>`;
  }
- function lineup(){
-  const list=ordered().filter(a=>(a.title+' '+(a.genre||'')).toLocaleLowerCase().includes(query.toLocaleLowerCase())),filters=[['recent','Së fundmi'],['few','Pak episode'],['finish','Afër përfundimit'],['favorites','♥ Të preferuarat']];
+ function lineup(eligible){
+  const list=eligible.filter(a=>(a.title+' '+(a.genre||'')).toLocaleLowerCase().includes(query.toLocaleLowerCase())),filters=[['recent','Së fundmi'],['few','Pak episode'],['finish','Afër përfundimit'],['favorites','♥ Të preferuarat']];
   return `<div class="at-h2-section-head" id="at-h2-lineup-anchor"><div><span class="at-h2-kicker">GATI PËR SHIKIM</span><h3>Vazhdo shikimin <span>${list.length} anime</span></h3><p>Zgjidh çfarë të shikosh ose shëno episodin pas përfundimit.</p></div><button class="at-h2-plain" type="button" data-home-action="watching">Të gjitha te Watching ↗</button></div><div class='at-pc-watch-tools'><label class='at-pc-watch-search'><span aria-hidden='true'>⌕</span><input id='at-pc-watch-search' type='search' maxlength='80' autocomplete='off' value='${esc(query)}' placeholder='Kërko në episodet e tua…' aria-label='Kërko në anime që po shikon'></label>${lastWatch?`<button type='button' class='at-pc-undo' data-home-action='undo-watch' title='Kthe mbrapsht episodin e fundit'>↶ Zhbëj ${esc(lastWatch.label)}</button>`:''}</div><div class="at-h2-filter-row" role="group" aria-label="Rendit anime">${filters.map(([id,label])=>`<button class="${sort===id?'active':''}" type="button" data-home-action="sort" data-id="${id}" aria-pressed="${sort===id}">${label}</button>`).join('')}</div>${list.length?`<div class="at-h2-lineup-grid">${list.slice(0,limit).map(a=>{const nx=next(a);return `<article class="at-h2-lineup-card"><button type="button" class="at-h2-lineup-poster" data-home-action="open-next" data-id="${esc(a.id)}">${img(a)}<span>${ready(a)} gati</span></button><div class="at-h2-lineup-info"><button type="button" class="at-h2-lineup-name" data-home-action="open-anime" data-id="${esc(a.id)}">${esc(a.title)}</button><div class="at-h4-next-info">${ctx.hasNewEpisode?.(a)?'<span class="anime-new-inline">NEW · EP</span>':''}<span class="at-h4-ep-label">KU E KE LËNË</span><strong>${esc(nextLabel(a,nx))}</strong><span class="at-h4-remaining">${ready(a)} episode gati · ${ctx.percent(a)}%</span></div><div class="at-h2-lineup-actions"><button type="button" class="at-h4-advance" data-home-action="advance-next" data-id="${esc(a.id)}" aria-label="Shëno ${movie(nx.season)?'filmin':'episodin '+nx.n} të ${esc(a.title)} si të parë">${movie(nx.season)?'✓ E pashë filmin':'✓ +1 episod'}</button><button type="button" class="at-h4-details" data-home-action="open-next" data-id="${esc(a.id)}" aria-label="Hap detajet e ${movie(nx.season)?'filmit':'episodit '+nx.n}">▶ Detaje</button><button type="button" data-home-action="queue-toggle" data-id="${esc(a.id)}" aria-label="${qids().includes(a.id)?'Hiqe nga sesioni':'Shto në sesion'}">${qids().includes(a.id)?'✓':'+'}</button></div></div></article>`}).join('')}</div>${list.length>limit?'<div class="at-pc-more-wrap"><button type="button" class="at-pc-more" data-home-action="more-watching">Shfaq më shumë ↓</button></div>':''}`:`<div class="at-h2-inline-empty">${query?"Nuk u gjet anime për këtë kërkim.":"Nuk ke episode të tjera të transmetuara te “Po shikoj”. Kontrollo kalendarin ose zbulo një anime të re."} <button type="button" data-pro-page="recommendations">Zbulo anime →</button></div>`}`;
  }
  function releases(){
@@ -88,7 +89,7 @@ window.ATHome=function ATHome(ctx){
   const seasons=anime().filter(a=>a.status==='completed').flatMap(a=>(a.seasons||[]).filter(s=>s.releaseStatus==='NOT_YET_RELEASED'&&s.discoveredAt).map(s=>({a,s}))).slice(0,3);
   return `<div class="at-h2-season-header"><div><span class="at-h2-kicker">ÇFARË VIJON</span><h3>✦ Vazhdime në horizont</h3><p>Sezone të zbuluara në bibliotekën tënde.</p></div><button type="button" data-home-action="waiting">Në pritje →</button></div><div class="at-h2-season-list">${seasons.length?seasons.map(({a,s})=>`<button type="button" data-home-action="open-anime" data-id="${esc(a.id)}"><span class="at-h2-season-thumb">${img(a)}</span><span><strong>${esc(a.title)}</strong><small>${esc(s.subtitle||s.title)} · ${s.releaseStart?esc(s.releaseStart):'Data ende pa njoftim'}</small></span><span>↗</span></button>`).join(''):'<p class="at-h2-season-empty">Kur të konfirmohet një vazhdim në bibliotekën tënde, do të shfaqet këtu.</p>'}</div>`;
  }
- function render(){return {hero:quickActions(),feature:feature(),session:session(),lineup:lineup(),releases:releases(),seasons:seasons()}}
+ function render(){syncOwner();const eligible=ordered();return {hero:quickActions(),feature:feature(eligible),session:session(eligible),lineup:lineup(eligible),releases:releases(),seasons:seasons()}}
  function scrollLineup(){ctx.el('at-h2-lineup-anchor')?.scrollIntoView({behavior:'smooth',block:'start'})}
  function search(value){query=String(value||'').slice(0,80);limit=6;ctx.rerender()}
  function rememberNext(a){const ep=a&&next(a);if(!ep)return null;return {id:a.id,seasonId:ep.season.id,seasonNumber:seasonNo(a,ep.season),label:nextLabel(a,ep),n:ep.n,owner:owner}}

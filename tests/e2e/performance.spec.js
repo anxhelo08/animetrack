@@ -203,9 +203,11 @@ test('rapid mobile navigation preserves styles, cached cards and progress with 1
   await page.evaluate(() => {
     window.hiddenGridWrites = 0;
     window.legacyHomeWrites = 0;
-    new MutationObserver((records) => {
+    const hiddenHomes = new MutationObserver((records) => {
       window.legacyHomeWrites += records.length;
-    }).observe(document.getElementById('home-last-watched'), { childList: true });
+    });
+    for (const id of ['at-iphone-feed', 'at-home-main'])
+      hiddenHomes.observe(document.getElementById(id), { childList: true, subtree: true });
     new MutationObserver((records) => {
       window.hiddenGridWrites += records.filter((record) => record.type === 'childList').length;
     }).observe(document.getElementById('anime-grid'), { childList: true });

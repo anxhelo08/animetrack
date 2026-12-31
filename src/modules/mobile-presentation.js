@@ -59,6 +59,7 @@ export function createMobilePresentation(ctx) {
       history,
       entries,
       nextEpisode: ctx.nextEpisode,
+      canResumeCompleted: ctx.canResumeCompleted,
       now,
       includeUpcoming: homeTab === 'upcoming',
     });
@@ -953,10 +954,7 @@ export function createMobilePresentation(ctx) {
     });
     phone.addEventListener('change', () => {
       if (detailId && $('detail-modal').classList.contains('show')) ctx.refreshDetail(detailId);
-      if (!phone.matches) {
-        const legacy = $('at-iphone-feed');
-        if (legacy) $('home-view').append(legacy);
-      }
+      if (!phone.matches && page === 'home') ctx.scheduleHome?.();
       refresh();
     });
     document.addEventListener('visibilitychange', () => {

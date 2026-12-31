@@ -1,4 +1,6 @@
 import { expect, test, vi } from 'vitest';
+import { canReturnToWatching } from '../../src/core/airing-library-updates.js';
+import { createLibraryModel } from '../../src/core/library-model.js';
 import { createMobileHomeModel } from '../../src/modules/mobile-home-model.js';
 
 const now = Date.parse('2026-10-06T12:00:00Z');
@@ -98,4 +100,30 @@ test('known future episodes deduplicate remote releases and exclude watched part
   );
 
   expect(result.upcoming).toEqual([future]);
+});
+
+test('a completed series only returns for a new release with no earlier gaps', () => {
+  const { releasedCount, nextSeasonEp } = createLibraryModel();
+  const series = [
+    title('new', now - 1000),
+    title('future', now + 1000),
+    title('old', now - 9 * 86400000),
+    title('gap', now - 1000),
+  ];
+  for (const item of series) {
+    item.status = 'completed';
+    item.seasons[0].total = 2;
+    item.seasons[0].releaseStatus = 'RELEASING';
+  }
+  series[3].seasons[0].watched = [];
+  const before = structuredClone(series);
+  const model = createMobileHomeModel()(
+    input(series, [], {
+      nextEpisode: nextSeasonEp,
+      canResumeCompleted: (item, at) => canReturnToWatching(item, releasedCount, at),
+    }),
+  );
+  expect(model.active.map(({ a }) => a.id)).toEqual(['new']);
+  expect(model.stale).toEqual([]);
+  expect(series).toEqual(before);
 });

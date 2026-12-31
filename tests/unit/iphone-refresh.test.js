@@ -134,3 +134,20 @@ test('switching accounts cannot undo an episode marked by the prior owner', asyn
   expect(season.watched).toEqual([1, 2]);
   expect(render).not.toHaveBeenCalled();
 });
+
+test('the desktop dashboard keeps the fallback empty even after shared episode actions', async () => {
+  const { feed, ctx, render, node } = fixture({ phone: false });
+  const dashboard = document.createElement('div');
+  dashboard.id = 'at-home-main';
+  document.getElementById('home-view').append(dashboard);
+  feed.refresh();
+  expect(ctx.state).not.toHaveBeenCalled();
+  await feed.action('advance', 'story');
+  await feed.action('undo');
+  expect(ctx.markNext).toHaveBeenCalledOnce();
+  expect(ctx.undoEpisode).toHaveBeenCalledWith('story', 'season', 2);
+  expect(ctx.upcoming).not.toHaveBeenCalled();
+  expect(window.ATEpisodeHub127.classify).not.toHaveBeenCalled();
+  expect(render).not.toHaveBeenCalled();
+  expect(node.childElementCount).toBe(0);
+});

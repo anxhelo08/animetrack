@@ -97,16 +97,6 @@
 .at1161-avatar:hover {
   transform: rotate(-4deg) scale(1.04);
 }
-.at-h2-hero {
-  border: 1px solid var(--border);
-  background:
-    radial-gradient(
-      ellipse at top right,
-      color-mix(in srgb, var(--purple) 14%, transparent),
-      transparent 65%
-    ),
-    var(--surface);
-}
 .at-h3-feature,
 .at-h2-lineup-card {
   transition:

@@ -135,10 +135,12 @@ export function createFeatures(ctx){
  function renderHome(){if(ctx.scheduleHome){ctx.scheduleHome();return}renderHomeNow()}
  function renderHomeNow(){
   spotlight?.refresh();
-  if(product&&window.matchMedia('(max-width:760px), (max-width:960px) and (max-height:500px)').matches){product.refresh();return}
-  // Always render the phone feed first. A desktop-only dashboard error must never blank iPhone.
-  try{modules.iphone.refresh()}catch(err){console.warn('iPhone feed recovery',err);const feed=$('at-iphone-feed');if(feed)window.ATHTML.renderHTML(feed,'<section class="at-ios-empty" role="alert"><h3>Nuk u ngarkua lista e episodeve</h3><p>Provo rifreskimin. Biblioteka jote nuk është fshirë.</p><button type="button" data-ios-action="retry">Riprovo ↻</button></section>')}
-  if(window.matchMedia?.('(max-width:760px), (max-width:960px) and (max-height:500px)').matches){renderMobileDiscover();product?.refresh();return;}
+  if(window.matchMedia('(max-width:760px), (max-width:960px) and (max-height:500px)').matches){
+   if($('mobile-home'))product.refresh();
+   else {modules.iphone.refresh();renderMobileDiscover()}
+   return;
+  }
+  if($('home-view')?.classList.contains('hidden')){product.refresh();return}
   if($('at-home-main'))try{
    const day=$('at115-desktop-day');if(day)window.ATHTML.renderHTML(day,modules.day.render(true));
    const parts=modules.home.render();
@@ -182,7 +184,7 @@ export function createFeatures(ctx){
   reading.mount(document.querySelector('main.main'));
   document.querySelector('main.main .footer')?.before($('reading-view'));
   window.ATHTML.insertHTML(document.body,'beforeend',`<nav class="at-mobile-nav" aria-label="Navigimi i aplikacionit"><button type="button" data-mobile-nav="home" class="active"><span>${navIcon("home")}</span><small>Episodet</small></button><button type="button" data-mobile-nav="explore"><span>${navIcon("explore")}</span><small>Kërko</small></button><button type="button" data-mobile-nav="library"><span>${navIcon("library")}</span><small>Biblioteka</small></button><button type="button" data-mobile-nav="diary"><span>${navIcon("diary")}</span><small>Aktiviteti</small></button><button type="button" data-mobile-nav="profile"><span>${navIcon("profile")}</span><small>Unë</small></button></nav>`);
-  const home=$('home-view'),recommend=document.createElement('section');recommend.id='pro-home-recs';recommend.className='pro-panel';const sync=home.querySelector('.sync-panel');if(sync)sync.before(recommend);else home.append(recommend);
+  const home=$('home-view'),recommend=document.createElement('section');recommend.id='pro-home-recs';recommend.className='pro-panel';home.append(recommend);
   const dash=document.createElement('div');dash.className='at-home-dashboard';window.ATHTML.renderHTML(dash,'<section id="pro-home-week" class="pro-panel"></section><section id="pro-home-inbox" class="pro-panel"></section>');recommend.after(dash);
   await new Promise(resolve=>setTimeout(resolve,0));
   modules.home.mount(home,recommend,dash);

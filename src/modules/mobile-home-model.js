@@ -13,6 +13,7 @@ export function createMobileHomeModel() {
     history,
     entries,
     nextEpisode,
+    canResumeCompleted,
     now,
     includeUpcoming,
   }) {
@@ -45,7 +46,11 @@ export function createMobileHomeModel() {
       ]),
     );
     const candidates = items
-      .filter((item) => ['watching', 'waiting'].includes(item.status))
+      .filter(
+        (item) =>
+          ['watching', 'waiting'].includes(item.status) ||
+          (item.status === 'completed' && canResumeCompleted?.(item, now)),
+      )
       .map((item) => {
         const next = nextEpisode(item);
         if (!next) return null;

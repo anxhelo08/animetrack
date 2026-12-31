@@ -1,9 +1,10 @@
-import {test} from '@playwright/test';
+import {test,expect} from '@playwright/test';
 import assert from 'node:assert/strict';
 test('desktop regression',async({browser},testInfo)=>{
  test.skip(!testInfo.project.name.startsWith('desktop'));
  const context=await browser.newContext({viewport:{width:1440,height:900},deviceScaleFactor:1});
  const page=await context.newPage(),errors=[];
+ page.setDefaultTimeout(8500);
  page.on('pageerror',e=>errors.push(e.message));
  const fixture={
   anime:Array.from({length:8},(_,i)=>({
@@ -12,7 +13,7 @@ test('desktop regression',async({browser},testInfo)=>{
    seasons:[{id:'season'+i,title:'Season 1',total:12,watched:[1,2],episodes:[{number:3,title:'Released demo episode',airedAt:new Date(Date.now()-60*60000).toISOString()},{number:4,title:'Future demo episode',airedAt:new Date(Date.now()+90*60000).toISOString()}],releaseStatus:'FINISHED'}]
   })),history:[{eventId:'desktop-diary-1',id:'demo0',seasonId:'season0',episode:1,action:'watched',date:new Date(Date.now()-2*60*60*1000).toISOString(),diaryNote:'',diaryRating:null}],preferences:{weeklyGoal:10,notificationRead:[]}
  };
- const stub='(()=>{const payload='+JSON.stringify(fixture)+';const chain=table=>{const q={};for(const name of ["select","eq","order","limit","in","not","or","insert","upsert","update","delete","range","neq","gte","lte","contains"])q[name]=()=>q;q.maybeSingle=async()=>({data:table==="anime_libraries"?{payload,updated_at:new Date().toISOString()}:null,error:null});q.single=q.maybeSingle;q.then=(yes,no)=>Promise.resolve({data:[],error:null}).then(yes,no);return q;};window.supabase={createClient:()=>({auth:{getSession:async()=>({data:{session:{user:{id:"desktop-demo",email:"demo@example.com"}}},error:null}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})},from:chain,rpc:()=>chain("rpc")})};})();';
+ const stub='(()=>{const payload='+JSON.stringify(fixture)+';const chain=table=>{const q={};for(const name of ["select","eq","order","limit","in","not","or","insert","upsert","update","delete","range","neq","gte","lte","contains"])q[name]=()=>q;q.update=()=>{if(table==="anime_libraries"&&window.holdWrite)q.maybeSingle=()=>new Promise(resolve=>{window.finishWrite=()=>resolve({data:{updated_at:new Date().toISOString()},error:null})});return q};q.maybeSingle=async()=>({data:table==="anime_libraries"?{payload,updated_at:new Date().toISOString()}:null,error:null});q.single=q.maybeSingle;q.then=(yes,no)=>Promise.resolve({data:[],error:null}).then(yes,no);return q;};window.supabase={createClient:()=>({auth:{getSession:async()=>({data:{session:{user:{id:"desktop-demo",email:"demo@example.com"}}},error:null}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})},from:chain,rpc:()=>chain("rpc")})};})();';
  await page.route('**/assets/supabase-client.*.js',route=>route.fulfill({status:200,contentType:'application/javascript',body:stub+'\nexport default window.supabase.createClient;'}));
  const seasonalMedia=[
   {id:12801,idMal:12801,title:{romaji:'Parallel World',english:'Parallel World'},episodes:12,averageScore:83,format:'TV',genres:['Action','Fantasy'],description:'A new world.',coverImage:{large:''},siteUrl:'https://anilist.co/anime/12801',seasonYear:2026,startDate:{year:2026,month:9,day:3},tags:[{name:'Isekai',rank:95,isMediaSpoiler:false,isGeneralSpoiler:false}]},
@@ -48,24 +49,25 @@ test('desktop regression',async({browser},testInfo)=>{
  await page.locator('#season-catalog-grid .seasonal-tile').first().waitFor({timeout:10000});
  assert.equal(await page.locator('#season-catalog-grid .seasonal-tile').count(),3);
  await page.locator('[data-at128-genre="Thriller"]').click();
- assert.equal(await page.locator('#season-catalog-grid .seasonal-tile').count(),1);
+ await expect(page.locator('#season-catalog-grid .seasonal-tile')).toHaveCount(1);
  assert.match(await page.locator('#season-catalog-grid').innerText(),/Hidden Truth/);
  assert.doesNotMatch(await page.locator('#season-catalog-grid').innerText(),/Parallel World/);
  await page.locator('[data-at128-genre="Isekai"]').click();
  assert.match(await page.locator('#season-catalog-grid').innerText(),/Parallel World/);
- assert.equal(await page.locator('#season-catalog-grid .seasonal-tile').count(),1);
+ await expect(page.locator('#season-catalog-grid .seasonal-tile')).toHaveCount(1);
  await page.locator('[data-at128-genre="all"]').click();
  await page.locator('#season-genre-search').fill('Sweet Days');
- assert.equal(await page.locator('#season-catalog-grid .seasonal-tile').count(),1);
+ await expect(page.locator('#season-catalog-grid .seasonal-tile')).toHaveCount(1);
  await page.locator('#season-filter-reset').click();
  assert.equal(await page.locator('#season-catalog-grid .seasonal-tile').count(),3);
  assert.equal(await page.locator('[data-at128-genre="all"]').getAttribute('aria-pressed'),'true');
  await page.locator('#home-nav').click();
  console.log('SEASONAL_DESKTOP_PASS',JSON.stringify({results:3,genres:['Thriller','Isekai'],reset:true}));
 
+ await expect(page.locator('#at-iphone-feed > *')).toHaveCount(0);
  assert(await page.locator('#at-iphone-feed').isHidden(),'Phone feed must not replace PC Home');
  await page.locator('[data-home-action="more-watching"]').click();
- assert.equal(await page.locator('#at-home-lineup .at-h2-lineup-card').count(),8);
+ await expect(page.locator('#at-home-lineup .at-h2-lineup-card')).toHaveCount(8);
  await page.locator('#at-pc-watch-search').fill('Mystery');
  await page.waitForFunction(()=>document.querySelectorAll('#at-home-lineup .at-h2-lineup-card').length===1,null,{timeout:15000}).catch(async err=>{console.error('DESKTOP_SEARCH_DIAGNOSTIC',JSON.stringify(await page.evaluate(()=>({query:document.querySelector('#at-pc-watch-search')?.value,cards:[...document.querySelectorAll('#at-home-lineup .at-h2-lineup-card')].map(x=>x.innerText.slice(0,80)),view:document.querySelector('#home-view')?.className}))));throw err});
  assert.equal(await page.locator('#at-home-lineup .at-h2-lineup-card').count(),1);
@@ -75,8 +77,9 @@ test('desktop regression',async({browser},testInfo)=>{
  await page.evaluate(()=>{const ep=window.ATMobile113.state().anime.find(a=>a.id==='demo7').seasons[0].episodes.find(e=>e.number===4);ep.airedAt=new Date(Date.now()-60000).toISOString()});
  await page.locator('[data-home-action="advance-next"][data-id="demo7"]').click();
  assert.match(await page.locator('#at-home-lineup').innerText(),/S1 · EP 4/);
- await page.locator('[data-home-action="undo-watch"]').click();
- assert.match(await page.locator('#at-home-lineup').innerText(),/S1 · EP 3/);
+ await page.locator('#episode-detail-modal .release-feedback > button').click();
+ await expect(page.locator('#episode-detail-modal')).toBeHidden();
+ await expect(page.locator('#at-home-lineup')).toContainText('S1 · EP 3');
  await page.evaluate(()=>{window.__atOriginalSetItem=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(String(k).startsWith('animetrack_user_'))throw new DOMException('quota exceeded','QuotaExceededError');return window.__atOriginalSetItem.call(this,k,v)}});
  await page.evaluate(()=>document.querySelector('[data-home-action="advance-next"][data-id="demo7"]')?.click());
  await page.locator('#at128-storage-warning').waitFor({state:'visible',timeout:8000});
@@ -277,8 +280,11 @@ test('desktop regression',async({browser},testInfo)=>{
  assert.equal(local.watched,beforeOffline+1,'offline +1 must be durably saved to this account');
  assert(local.pending&&local.pending.baseRevision,'pending journal records the original cloud revision');
  assert.match(local.indicator,/Pa internet/);
+ // Hold the conditional write on reconnect so both sides of the acknowledgement are observable.
+ await page.addInitScript(()=>{window.holdWrite=true});
  await page.reload({waitUntil:'domcontentloaded'});
  await page.waitForFunction(()=>!document.body.classList.contains('account-booting')&&window.ATMobile113?.state()?.anime?.some(a=>a.id==='demo7'));
+ await page.waitForFunction(()=>!!window.finishWrite);
  const recovered=await page.evaluate(()=>{
   const key='animetrack_user_desktop-demo';return {
    watched:window.ATMobile113.state().anime.find(a=>a.id==='demo7').seasons[0].watched.length,
@@ -290,6 +296,8 @@ test('desktop regression',async({browser},testInfo)=>{
  assert.equal(recovered.pending,true,'merged offline progress remains queued until the safe cloud write completes');
  assert.match(recovered.indicator,/Ndryshime në pritje|Pa internet|Po sinkronizohet/,'timestamp-resolvable divergence stays queued without forcing a false conflict');
  assert.doesNotMatch(recovered.indicator,/Konflikt/,'updated_at ordering should auto-merge resolvable divergence');
+ await page.evaluate(()=>{window.holdWrite=false;window.finishWrite()});
+ await page.waitForFunction(()=>!localStorage.getItem('animetrack_user_desktop-demo_pending_126'));
  console.log('OFFLINE_RECOVERY_DESKTOP_PASS',JSON.stringify({saved:local.watched,recovered:recovered.watched,conflict:false,pending:true}));
  // 12.7.4: deliberately exhaust writes to the cloud snapshot while auth still succeeds.
  // The app must show a backup/retry gate instead of returning to the login form.

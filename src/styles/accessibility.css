@@ -18,7 +18,7 @@ body {
   font-size: var(--font-lg);
   margin: 0;
 }
-.main :is(.meta, .home-helper, .home-empty, .v7-empty, .footer, .season-note, .search-hint),
+.main :is(.meta, .home-empty, .footer, .season-note, .search-hint),
 .modal :is(small, .meta),
 .main small {
   font-size: var(--font-sm);
