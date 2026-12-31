@@ -1,5 +1,6 @@
 import {
   airingIdentities,
+  airingSeasonNumber,
   fetchAiringSchedule,
   mapAiringEvents,
   mergeAiringEvents,
@@ -16,6 +17,7 @@ export function savedAiringEvents(anime) {
       title: anime.title,
       cover: anime.cover,
       seasonId: season.id,
+      ...(primary?.provider === 'tvmaze' ? { seasonNumber: airingSeasonNumber(season) } : {}),
       season: season.title,
       source: season.source || anime.source || 'Katalogu',
       url: season.sourceUrl || anime.sourceUrl || '',

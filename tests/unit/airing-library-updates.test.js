@@ -1,4 +1,6 @@
 import { it, expect } from 'vitest';
+import { savedAiringEvents } from '../../src/core/library-airing.js';
+import { mapAiringEvents, mergeAiringEvents } from '../../src/core/airing-schedule.js';
 import { createLibraryModel } from '../../src/core/library-model.js';
 import {
   applyAiringReleases,
@@ -218,4 +220,36 @@ it('replaces an unverified full-season estimate with the latest confirmed airing
     applyAiringReleases(result.anime, [event({ episode: 2, plannedTotal: 12 })], options())
       .changedIds,
   ).toEqual([]);
+});
+
+it('keeps TV episodes with the same number in their original seasons after offline refresh', () => {
+  const times = [now - 5 * 86400000, now - 3600000];
+  const row = model.normalized({
+    id: 'show',
+    title: 'A series',
+    source: 'TVMaze',
+    sourceId: '15',
+    status: 'completed',
+    seasons: times.map((time, i) => ({
+      id: 'part' + i,
+      title: 'Season ' + (i + 1),
+      source: 'TVMaze',
+      sourceId: '15',
+      tvmazeSeasonNumber: i + 1,
+      total: 1,
+      watched: i ? [] : [1],
+      episodes: [{ number: 1, airedAt: new Date(time).toISOString(), title: 'Title ' + i }],
+    })),
+  });
+  const [early, late] = savedAiringEvents(row);
+  const events = mergeAiringEvents([early, late, { ...late, seasonId: undefined }], now);
+  expect(events.map((e) => e.seasonNumber)).toEqual([1, 2]);
+  const mapped = mapAiringEvents(row, { events });
+  expect(mapped.map((e) => e.seasonId)).toEqual(['part0', 'part1']);
+  const { anime } = applyAiringReleases([row], mapped, options());
+  expect(anime[0].seasons.map((s) => s.watched)).toEqual([[1], []]);
+  expect(anime[0].seasons.map((s) => Date.parse(s.episodes[0].airedAt))).toEqual(times);
+  const old = { ...late, seasonNumber: undefined };
+  expect(mapAiringEvents(row, { events: [old] })[0].seasonId).toBe('part1');
+  expect(applyAiringReleases([row], [{ ...old, seasonId: '' }], options()).changedIds).toEqual([]);
 });

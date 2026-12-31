@@ -1,4 +1,4 @@
-import { airingIdentities } from './airing-schedule.js';
+import { airingIdentities, airingSeason } from './airing-schedule.js';
 import { isNewRelease } from './release-window.js';
 
 const keysFor = (row) => [
@@ -17,7 +17,7 @@ export function hasWatchedAllReleased(anime, releasedCount, at = Date.now()) {
   }
   return available > 0;
 }
-function canReturnToWatching(anime, releasedCount, now) {
+export function canReturnToWatching(anime, releasedCount, now) {
   const releases = (anime.seasons || [])
     .filter((s) => !s.hidden)
     .flatMap((s) =>
@@ -54,14 +54,7 @@ export function applyAiringReleases(
       continue;
     const row = drafts.get(original.id) || structuredClone(original);
     const keys = [event.providerKey, event.malKey].filter(Boolean);
-    let season = row.seasons.find(
-      (part) =>
-        (keys.length
-          ? keysFor(part).some((key) => keys.includes(key))
-          : part.id === event.seasonId) &&
-        (!event.seasonNumber ||
-          Number(part.tvmazeSeasonNumber || part.imdbSeasonNumber) === event.seasonNumber),
-    );
+    let season = airingSeason(row, event);
     if (!season) {
       const parents = [row, ...row.seasons].flatMap(keysFor);
       if (

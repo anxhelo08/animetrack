@@ -259,25 +259,41 @@ export async function fetchAiringSchedule(
     checkedAt: new Date(now).toISOString(),
   };
 }
-export function mapAiringEvents(anime, result) {
-  return (result.events || []).map((e) => {
-    const keys = [e.providerKey, e.malKey].filter(Boolean);
-    const season = (anime.seasons || []).find(
-      (s) =>
-        // Local airings have no provider keys. Keep their original season on refresh.
-        ((!keys.length && e.animeId === anime.id && e.seasonId && e.seasonId === s.id) ||
-          airingIdentities({ ...s, seasons: [] }).some((id) =>
+export function airingSeasonNumber(season) {
+  return (
+    Number(
+      season.tvmazeSeasonNumber ||
+        season.tvSeasonNumber ||
+        season.imdbSeasonNumber ||
+        season.seasonNumber ||
+        String(season.id).match(/season-(\d+)/)?.[1],
+    ) || undefined
+  );
+}
+
+// A TVMaze series shares a provider ID across seasons. A saved season ID must
+// still match the provider and any explicit season number before it can win.
+export function airingSeason(anime, event) {
+  const keys = [event.providerKey, event.malKey].filter(Boolean);
+  const local = event.animeId === anime.id && event.seasonId;
+  const candidates = (anime.seasons || []).filter(
+    (s) =>
+      (!event.seasonNumber || airingSeasonNumber(s) === event.seasonNumber) &&
+      (keys.length
+        ? airingIdentities({ ...s, seasons: [] }).some((id) =>
             keys.includes(id.provider + ':' + id.id),
           ) ||
-          (s.malId && keys.includes('mal:' + s.malId))) &&
-        (!e.seasonNumber ||
-          Number(
-            s.tvSeasonNumber ||
-              s.imdbSeasonNumber ||
-              s.seasonNumber ||
-              String(s.id).match(/season-(\d+)/)?.[1],
-          ) === e.seasonNumber),
-    );
+          (s.malId && keys.includes('mal:' + s.malId))
+        : local && s.id === local),
+  );
+  return (
+    candidates.find((s) => s.id === local) || (candidates.length === 1 ? candidates[0] : undefined)
+  );
+}
+
+export function mapAiringEvents(anime, result) {
+  return (result.events || []).map((e) => {
+    const season = airingSeason(anime, e);
     // An untracked sequel must never inherit the old season's watched flags or controls.
     return {
       ...e,
@@ -302,7 +318,8 @@ export function mergeAiringEvents(entries, now = Date.now()) {
     )
       continue;
     const part = e.malKey || e.providerKey || e.seasonId || e.season;
-    const key = [e.animeId, part, e.seasonNumber || '', e.episode].join(':');
+    const season = e.seasonNumber || (e.providerKey?.startsWith('tvmaze:') && e.seasonId) || '';
+    const key = [e.animeId, part, season, e.episode].join(':');
     const prior = rows.get(key);
     if (!prior || e.source === 'AniList' || prior.source !== 'AniList') rows.set(key, e);
   }
