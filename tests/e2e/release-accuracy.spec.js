@@ -176,32 +176,38 @@ test('personal views expose confirmed upcoming episodes, Diary filters and acces
     },
   ];
   await openFixture(page, { payload: personal });
-  await page.route('https://graphql.anilist.co', (route) =>
-    route.fulfill({
-      contentType: 'application/json',
-      body: JSON.stringify({
-        data: {
-          a: {
-            media: [
-              {
-                id: 269900,
-                title: { romaji: 'Overgeared — provë' },
-                nextAiringEpisode: { episode: 3, airingAt: 1790856000 },
-                airingSchedule: { nodes: [] },
-                future: {
-                  nodes: [
-                    { episode: 3, airingAt: 1790856000 },
-                    { episode: 4, airingAt: 1790942400 },
-                  ],
-                },
-              },
-            ],
+  await page.route('https://graphql.anilist.co', (route) => {
+    const query = route.request().postDataJSON().query;
+    if (query.includes('airingSchedules(mediaId_in:'))
+      return route.fulfill({
+        json: {
+          data: {
+            Page: {
+              pageInfo: { hasNextPage: false },
+              airingSchedules: [
+                { mediaId: 269900, episode: 3, airingAt: 1790856000 },
+                { mediaId: 269900, episode: 4, airingAt: 1790942400 },
+              ],
+            },
           },
-          b: { media: [] },
         },
-      }),
-    }),
-  );
+      });
+    if (query.includes('Media(id:$id,idMal:$idMal'))
+      return route.fulfill({
+        json: {
+          data: {
+            Media: {
+              id: 269900,
+              title: { romaji: 'Overgeared — provë' },
+              status: 'RELEASING',
+              episodes: 12,
+              nextAiringEpisode: { episode: 3, airingAt: 1790856000 },
+            },
+          },
+        },
+      });
+    return route.fallback();
+  });
   await page.locator('#pro-nav-calendar').evaluate((n) => n.click());
   await page.locator('[data-pro-action="calendar-refresh"]').click();
   await expect(page.locator('#pro-content')).toContainText('EP 3');
@@ -217,6 +223,7 @@ test('personal views expose confirmed upcoming episodes, Diary filters and acces
   await page.screenshot({ path: info.outputPath('calendar.png'), fullPage: true });
   await page.locator('#pro-nav-diary').evaluate((n) => n.click());
   await expect(page.locator('.at132-entry')).toHaveCount(2);
+  await page.locator('#diary-filters > summary').click();
   await page.locator('#at132-diary-detail').selectOption('notes');
   await expect(page.locator('.at132-entry')).toHaveCount(1);
   await expect(page.locator('.at132-entry')).toContainText('Shënimi im');
@@ -281,33 +288,35 @@ test('upgrade refreshes a saved twelve-episode estimate despite a fresh old dail
   let requestedPast = false;
   await page.route('https://graphql.anilist.co', async (route) => {
     const body = route.request().postDataJSON();
-    if (body.query.includes('averageScore') && body.query.includes('id_in')) {
-      requestedPast = body.query.includes('airingSchedule(notYetAired:false');
+    if (body.query.includes('airingSchedules(mediaId_in:')) {
+      const { ids, after, before } = body.variables;
+      requestedPast = ids.includes(299001) && after < 1790670000 && before > 1790670000;
       return route.fulfill({
-        contentType: 'application/json',
-        body: JSON.stringify({
+        json: {
           data: {
-            a: {
-              media: [
-                {
-                  id: 299001,
-                  episodes: 12,
-                  status: 'RELEASING',
-                  format: 'TV',
-                  airingSchedule: { nodes: [{ episode: 2, airingAt: 1790670000 }] },
-                  relations: { edges: [] },
-                },
-              ],
+            Page: {
+              pageInfo: { hasNextPage: false },
+              airingSchedules: [{ mediaId: 299001, episode: 2, airingAt: 1790670000 }],
             },
-            b: { media: [] },
           },
-        }),
+        },
       });
     }
-    return route.fulfill({
-      contentType: 'application/json',
-      body: JSON.stringify({ data: { Page: { media: [] } } }),
-    });
+    if (body.query.includes('Media(id:$id,idMal:$idMal'))
+      return route.fulfill({
+        json: {
+          data: {
+            Media: {
+              id: 299001,
+              episodes: 12,
+              status: 'RELEASING',
+              format: 'TV',
+              relations: { edges: [] },
+            },
+          },
+        },
+      });
+    return route.fallback();
   });
   await page.reload();
   await expect

@@ -191,3 +191,31 @@ it('a sequel cannot reopen a title with gaps in any earlier visible season', () 
   expect(row.status).toBe('completed');
   expect(hasWatchedAllReleased(original, model.releasedCount, now)).toBe(false);
 });
+
+it('replaces an unverified full-season estimate with the latest confirmed airing and keeps progress', () => {
+  const original = title();
+  const season = original.seasons[0];
+  Object.assign(season, {
+    releaseStatus: 'RELEASING',
+    total: 12,
+    airedCount: 12,
+    releaseEvidence: false,
+  });
+  original.status = 'watching';
+  const result = applyAiringReleases(
+    [original],
+    [event({ episode: 2, plannedTotal: 12 })],
+    options(),
+  );
+  expect(result.anime[0].seasons[0]).toMatchObject({
+    total: 12,
+    airedCount: 2,
+    releaseEvidence: true,
+    watched: [1, 2],
+  });
+  expect(season.airedCount).toBe(12);
+  expect(
+    applyAiringReleases(result.anime, [event({ episode: 2, plannedTotal: 12 })], options())
+      .changedIds,
+  ).toEqual([]);
+});

@@ -110,6 +110,15 @@ export function applyAiringReleases(
       event.episode,
       Number(event.plannedTotal) || 0,
     );
+    // A legacy estimate may have copied the planned total into the aired count.
+    // Resolve it before flagging the season as verified, using all dated episodes.
+    if (
+      !season.releaseEvidence &&
+      ['RELEASING', 'CURRENTLY_AIRING'].includes(season.releaseStatus) &&
+      season.airedCount >= season.total &&
+      keys.length
+    )
+      season.airedCount = releasedCount(season, now);
     season.releaseEvidence = true;
     if (event.when <= now) {
       season.airedCount = Math.max(Number(season.airedCount) || 0, event.episode);
