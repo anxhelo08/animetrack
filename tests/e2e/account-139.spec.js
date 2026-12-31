@@ -40,7 +40,10 @@ test('server provider connection, full export and confirmed account deletion',as
  await page.locator('#account-cloud-user summary').click();
  await page.locator('#account-delete').click();expect(requests.filter(x=>x.input.action==='delete')).toHaveLength(0);
  await page.locator('#account-delete-confirmation').fill('FSHI LLOGARINE');await page.locator('#account-delete-password').fill('synthetic-password');
- page.once('dialog',dialog=>dialog.accept());await page.locator('#account-delete').click();
+ await page.locator('#account-delete').click();
+ await expect(page.locator('#sync-decision-dialog')).toBeVisible();
+ expect(requests.filter(x=>x.input.action==='delete')).toHaveLength(0);
+ await page.locator('#sync-decision-dialog [data-decision="accept"]').click();
  await expect(page.locator('#account-status')).toContainText('u fshinë');expect(requests.filter(x=>x.input.action==='delete')).toHaveLength(1);
  expect(errors).toEqual([]);console.log('ACCOUNT_SERVER_UI_PASS',testInfo.project.name);
 });

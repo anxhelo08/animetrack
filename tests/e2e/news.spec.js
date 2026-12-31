@@ -17,7 +17,7 @@ const stories = Array.from({ length: 13 }, (_, index) => ({
 async function openNews(page, info) {
   if (info.project.name.startsWith('iphone')) {
     await page.locator('[data-mobile-nav="explore"]').click();
-    await page.locator('.mobile-news-link').click();
+    await page.locator('#pro-nav-news').click();
   } else {
     await page.locator('#explore-nav').click();
     await page.locator('#pro-nav-news').click();
@@ -48,6 +48,7 @@ test('news loads on demand with skeletons, filters stable cards, loads more and 
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await openFixture(page);
+  test.setTimeout(90000); // Full audits in multiple viewport sizes and both themes.
   await images(page);
   await page.waitForFunction(() => window.ATMobile113?.state().anime.length > 0);
   const before = await page.evaluate(() => window.ATMobile113.state().anime);

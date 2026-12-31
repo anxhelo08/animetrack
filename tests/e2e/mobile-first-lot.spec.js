@@ -133,7 +133,7 @@ test('late detail providers stay in their own mobile panels on cold, warm and se
 test('profile heatmap, active filters and large active counts have accessible semantics and contrast', async ({
   page,
 }, info) => {
-  const mobile = info.project.name === 'iphone-chromium';
+  const mobile = info.project.name.startsWith('iphone');
   await openFixture(page, {
     payload: {
       anime: Array.from({ length: 500 }, (_, i) => title(i)),

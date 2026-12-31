@@ -65,6 +65,7 @@ test('installation page is reachable from the profile on desktop and phone', asy
       info.project.name.startsWith('iphone') ? '[data-mobile-nav="profile"]' : '#pro-nav-profile',
     )
     .click();
+  await page.locator('.at-profile-tabs [data-id="settings"]').click();
   const link = page.getByRole('link', {
     name: '📱 Instalo AnimeTrack · iPhone / Android',
     exact: true,
