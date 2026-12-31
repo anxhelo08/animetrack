@@ -1,2 +1,4 @@
 /* Card baselines exclude the fixed navigation overlay. */
 .at-mobile-nav { visibility:hidden !important; }
+/* Use the same installed font on Linux runners and local Chromium. */
+#anime-grid, #anime-grid * { font-family: "Liberation Sans", Arial, sans-serif !important; }
