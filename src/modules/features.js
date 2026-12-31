@@ -344,7 +344,8 @@ export function createFeatures(ctx){
    if(op==='account-open')return ctx.openAccount();
    if(op==='profile-title')return ctx.openAnime(id);
    if(op==='profile-period')return modules.profiles.setPeriod(id);
-   if(op==='profile-history'){
+   if(op==='profile-bucket')return modules.profiles.selectBucket(id);
+   if(op==='profile-history'||op==='profile-history-range'){
     const user=ctx.user()?.id,diary=await loadDiary();
     if(active!=='profile'||ctx.user()?.id!==user)return;
     diary.openRange(id);ctx.navigate('diary');

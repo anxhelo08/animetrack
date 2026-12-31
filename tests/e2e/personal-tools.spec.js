@@ -37,6 +37,20 @@ test('personal periods, dated private export, calendar jump and reset', async ({
   const before = await page.evaluate(() => JSON.stringify(window.ATMobile113.state().history));
   await visit(page, phone, 'profile');
   await expect(page.locator('.profile-trend')).toContainText('7 ditët e fundit');
+  const columns = page.locator('#trend-plot button');
+  await expect(columns).toHaveCount(7);
+  await columns.nth(0).click();
+  await expect(page.locator('#trend-diary')).toBeHidden();
+  await columns.nth(5).click();
+  await expect(page.locator('#trend-selection')).toContainText('29/9 · 7 episode');
+  await page.locator('#trend-diary').click();
+  await expect(page.locator('#diary-from')).toHaveValue('2026-09-29');
+  await expect(page.locator('#diary-until')).toHaveValue('2026-09-29');
+  await expect(page.locator('.at132-count')).toContainText('7 shikime');
+  await visit(page, phone, 'profile');
+  await page.locator('#profile-period [data-id="90"]').click();
+  await expect(columns).toHaveCount(6);
+  await expect(page.locator('#trend-selection')).toContainText('16/9 – 30/9 · 42 episode');
   await page.locator('#profile-period [data-id="30"]').click();
   await expect(page.locator('#profile-period [data-id="30"]')).toHaveAttribute(
     'aria-pressed',
@@ -63,7 +77,12 @@ test('personal periods, dated private export, calendar jump and reset', async ({
   await check(page, '.at132-diary', info);
   await page.locator('#pro-nav-calendar').click();
   await expect(page.locator('#calendar-jump')).toBeVisible();
-  await page.locator('#calendar-jump').fill('2026-10-02');
+  await page.locator('#calendar-jump').fill('2026-10-01');
+  const nextDay = page.getByRole('button', { name: 'Dita tjetër me episode' });
+  await nextDay.click();
+  await expect(nextDay).toBeDisabled();
+  await expect(page.locator('.at-cal-period h3')).toContainText('Pre, 2 tet');
+  await expect(page.locator('.at-cal-agenda time').first()).toHaveText(/^\d{2}:\d{2}$/);
   await expect(page.locator('#calendar-jump')).toHaveValue('2026-10-02');
   await expect(page.locator('[data-pro-action="calendar-focus-reset"]')).toBeVisible();
   await page.locator('#calendar-release').selectOption('reminders');
@@ -75,6 +94,7 @@ test('personal periods, dated private export, calendar jump and reset', async ({
   await remind.click();
   await page.locator('#calendar-release').selectOption('reminders');
   await expect(remind).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('#calendar-options summary').click();
   const file = page.waitForEvent('download');
   await page.locator('[data-pro-action="calendar-ics-view"]').click();
   const ics = await readFile(await (await file).path(), 'utf8');
@@ -101,6 +121,8 @@ test('large Manga shelf stays mounted and makes no extra cover requests on reope
         id: 'reading-' + i,
         kind: 'manga',
         title: 'Manga ' + String(i).padStart(3, '0'),
+        totalChapters: i === 0 ? 24 : null,
+        chaptersRead: i === 0 ? [1, 2, 3] : [],
         status: 'planning',
         publicationStatus: 'FINISHED',
         cover: 'https://uploads.mangadex.org/covers/fixture/' + i + '.jpg',
@@ -122,6 +144,10 @@ test('large Manga shelf stays mounted and makes no extra cover requests on reope
   };
   await open();
   await expect(page.locator('.reading-card')).toHaveCount(18);
+  const meter = page.locator('.reading-meter');
+  await expect(meter).toHaveCount(1);
+  await expect(meter).toHaveAttribute('max', '24');
+  await expect(meter).toHaveAttribute('value', '3');
   await page.waitForLoadState('networkidle');
   const initial = requests.length;
   await page.evaluate(() => window.scrollTo({ top: 880, behavior: 'instant' }));

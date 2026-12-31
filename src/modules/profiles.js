@@ -74,12 +74,23 @@ window.ATProfiles=function ATProfiles(ctx){
   return `<div class="at-heatmap" role="img" aria-label="${esc(summary)}">${cells}</div><ul class="sr-only" aria-label="Aktiviteti sipas ditëve">${days.map(({label,n})=>`<li>${esc(label)}: ${n} episode</li>`).join('')}</ul><div class="at-heat-legend"><span>12 javët e fundit · vetëm episodet me datë</span><span>Pak <i class="at-heat at-heat-0"></i><i class="at-heat at-heat-1"></i><i class="at-heat at-heat-2"></i><i class="at-heat at-heat-3"></i><i class="at-heat at-heat-4"></i> Shumë</span></div>`;
  }
  function statsPage(){
-  const logs=ctx.activity()||[],now=new Date(),startWeek=new Date(now.getFullYear(),now.getMonth(),now.getDate()-(now.getDay()+6)%7),startMonth=new Date(now.getFullYear(),now.getMonth(),1),startYear=new Date(now.getFullYear(),0,1);
-  const countSince=ms=>logs.filter(e=>Number(e.at)>=ms&&Number(e.at)<=Date.now()).length;
-  const week=countSince(startWeek.getTime()),month=countSince(startMonth.getTime()),year=countSince(startYear.getTime()),goal=Math.max(1,Math.min(200,Number(state().preferences?.weeklyGoal)||10)),progress=Math.min(100,Math.round(week/goal*100));
-  const all=state().anime||[],a=analytics(),statuses=[['watching','▶ Po shikoj'],['completed','✓ Përfunduar'],['planning','◇ Në listë'],['paused','Ⅱ Në pauzë'],['dropped','× E lënë']];
-  const days=Array.from({length:7},(_,i)=>{const d=new Date(startWeek);d.setDate(d.getDate()+i);const end=new Date(d);end.setDate(d.getDate()+1);return {label:d.toLocaleDateString('sq-AL',{weekday:'short'}),n:logs.filter(e=>e.at>=d.getTime()&&e.at<end.getTime()).length}});
-  const months=Array.from({length:12},(_,i)=>{const d=new Date(now.getFullYear(),now.getMonth()-11+i,1),end=new Date(d.getFullYear(),d.getMonth()+1,1);return {label:d.toLocaleDateString('sq-AL',{month:'short'}),n:logs.filter(e=>e.at>=d.getTime()&&e.at<end.getTime()).length}});
+  const a=analytics(),all=a.anime,now=new Date(),currentYear=now.getFullYear(),currentMonth=now.getMonth();
+  const startWeek=new Date(currentYear,currentMonth,now.getDate()-(now.getDay()+6)%7).getTime();
+  const startMonths=new Date(currentYear,currentMonth-11,1).getTime();
+  const days=['Hën','Mar','Mër','Enj','Pre','Sht','Die'].map(label=>({label,n:0}));
+  const labels=['Jan','Shk','Mar','Pri','Maj','Qer','Kor','Gus','Sht','Tet','Nën','Dhj'];
+  const months=Array.from({length:12},(_,i)=>({label:labels[(currentMonth+1+i)%12],n:0}));
+  let week=0,year=0;
+  for(const event of a.logs){
+   const at=Number(event.at);
+   if(!(at>=startMonths&&at<=now.getTime()))continue;
+   const date=new Date(at);
+   months[11+(date.getFullYear()-currentYear)*12+date.getMonth()-currentMonth].n++;
+   if(date.getFullYear()===currentYear)year++;
+   if(at>=startWeek){week++;days[(date.getDay()+6)%7].n++}
+  }
+  const month=months[11].n,goal=Math.max(1,Math.min(200,Number(state().preferences?.weeklyGoal)||10)),progress=Math.min(100,Math.round(week/goal*100));
+  const statuses=[['watching','▶ Po shikoj'],['completed','✓ Përfunduar'],['planning','◇ Në listë'],['paused','Ⅱ Në pauzë'],['dropped','× E lënë']];
   const chart=(data,tag)=>{const top=Math.max(1,...data.map(x=>x.n));return '<div class="at-h2-stat-chart" role="img" aria-label="'+esc(tag)+'">'+data.map(x=>'<div><b>'+x.n+'</b><span><i class="'+window.ATHTML.percentClass(Math.max(x.n?7:0,Math.round(x.n/top*100)),'h')+'"></i></span><small>'+esc(x.label)+'</small></div>').join('')+'</div>'};
   return '<section class="at-h2-stats-top"><div><span class="pro-eyebrow">RRUGËTIMI IM</span><h3>📊 Statistikat e mia</h3><p>Progresi dhe aktiviteti personal, në një vend.</p></div><button type="button" class="pro-btn" data-pro-action="profile-tab" data-id="overview">← Profili</button></section>'+
    '<section class="pro-panel at-h2-profile-goal"><div><span class="pro-eyebrow">OBJEKTIVI JAVOR</span><h3>'+week+' / '+goal+' episode</h3><p>'+Math.min(100,progress)+'% e objektivit këtë javë</p><div class="at-h2-meter"><span class="'+window.ATHTML.percentClass(progress,'w')+'"></span></div></div><div class="at-h2-goal-form"><label for="at-profile-goal-input">Episode në javë</label><input id="at-profile-goal-input" type="number" min="1" max="200" step="1" value="'+goal+'"><button type="button" class="pro-btn primary" data-pro-action="profile-goal-save">Ruaj objektivin</button></div></section>'+
@@ -92,7 +103,13 @@ window.ATProfiles=function ATProfiles(ctx){
  function goalSave(){
   const val=Number(ctx.el('at-profile-goal-input')?.value);
   if(!Number.isInteger(val)||val<1||val>200){ctx.toast('Objektivi duhet të jetë 1–200 episode në javë.');return}
-  state().preferences=state().preferences||{};state().preferences.weeklyGoal=val;ctx.save();ctx.toast('Objektivi javor u ruajt ✓');ctx.rerender();
+  const previous=state().preferences;
+  state().preferences={...previous,weeklyGoal:val};
+  if(!ctx.save()){
+   state().preferences=previous;
+   ctx.toast('Objektivi nuk u ruajt. Provo përsëri.');return;
+  }
+  ctx.toast('Objektivi javor u ruajt ✓');ctx.rerender();
  }
  let cachedOverview,period=7;
  function setPeriod(id){
@@ -102,8 +119,35 @@ window.ATProfiles=function ATProfiles(ctx){
   ctx.rerender();
   ctx.el('profile-period')?.querySelector('[aria-pressed="true"]')?.focus({preventScroll:true});
  }
+ function selectBucket(id){
+  const root=ctx.el('trend-plot');
+  if(!root)return;
+  const button=[...root.querySelectorAll('button')].find(b=>b.dataset.id===id);
+  if(!button)return;
+  root.querySelector('[aria-pressed="true"]')?.setAttribute('aria-pressed','false');
+  button.setAttribute('aria-pressed','true');
+  ctx.el('trend-selection').textContent=button.getAttribute('aria-label');
+  const link=ctx.el('trend-diary');
+  link.hidden=!Number(button.dataset.episodes);
+  link.dataset.id=id;
+ }
+ function plot(buckets){
+  const peak=Math.max(...buckets.flatMap(b=>[b.episodes,b.chapters]));
+  if(!peak)return '<p>Kur të shënosh një episod ose kapitull, këtu do të shfaqet ritmi yt.</p>';
+  const day=d=>Number(d.slice(8))+'/'+Number(d.slice(5,7));
+  const label=b=>(b.from===b.until?day(b.from):day(b.from)+' – '+day(b.until))+' · '+b.episodes+' episode · '+b.chapters+' kapituj';
+  const key=b=>b.from+'~'+b.until;
+  const bar=n=>`<i class="${window.ATHTML.percentClass(n*100/peak,'h')}"${n?'':' hidden'}></i>`;
+  const last=buckets.findLast(b=>b.episodes||b.chapters);
+  const columns=buckets.map(b=>`<button type="button" data-pro-action="profile-bucket" data-id="${key(b)}" data-episodes="${b.episodes}" aria-pressed="${b===last}" aria-label="${label(b)}">
+    <span aria-hidden="true">${bar(b.episodes)}${bar(b.chapters)}</span>${day(b.from)}</button>`).join('');
+  return `<div class="trend-key"><span>Episode</span><span>Kapituj</span></div>
+   <div id="trend-plot" role="group" aria-label="Zgjidh periudhën në grafik">${columns}</div>
+   <div class="trend-details"><output id="trend-selection">${label(last)}</output>
+   <button type="button" id="trend-diary" data-pro-action="profile-history-range" data-id="${key(last)}"${last.episodes?'':' hidden'}>Shiko episodet →</button></div>`;
+ }
  function comparison(a){
-  const {totals,prior,top}=ctx.profilePeriod(a.logs,state().readingLibrary,period);
+  const {totals,prior,top,buckets}=ctx.profilePeriod(a.logs,state().readingLibrary,period);
   const choices=[7,30,90].map(n=>`<button type="button" aria-pressed="${n===period}" data-pro-action="profile-period" data-id="${n}">${n} ditë</button>`).join('');
   const lines=['Episode','Kapituj','Ditë aktive'].map((name,i)=>{
    const change=totals[i]-prior[i];
@@ -116,6 +160,7 @@ window.ATProfiles=function ATProfiles(ctx){
   return `<section class="profile-trend" aria-label="Krahasimi i aktivitetit">
    <div class="trend-header"><h3>Ritmi im</h3><div id="profile-period" role="group" aria-label="Periudha e krahasimit">${choices}</div></div>
    <p>${period} ditët e fundit krahasuar me ${period} ditët para tyre</p>
+   ${plot(buckets)}
    <div class="trend-columns"><table aria-label="Shikimi dhe leximi sipas periudhës"><thead><tr><th scope="col">Aktiviteti</th><th scope="col">Më parë</th><th scope="col">Tani</th><th scope="col">Diferenca</th></tr></thead><tbody>${lines}</tbody></table>
    <div class="trend-titles"><h4>Më të shikuarat</h4>${best||'<p>Shëno një episod për ta parë këtu.</p>'}</div></div>
    <div class="trend-links"><button type="button" data-pro-action="profile-history" data-id="${period}">Hap historikun</button><button type="button" data-pro-page="calendar">Kalendari</button></div></section>`;
@@ -168,5 +213,5 @@ window.ATProfiles=function ATProfiles(ctx){
   timer=setTimeout(async()=>{if(user()?.id!==id||profile?.user_id!==id)return;try{await client().from('anime_profiles').update({snapshot:snapshot(),updated_at:new Date().toISOString()}).eq('user_id',id)}catch(e){console.warn('Snapshot sync',e)}},2200);
  }
  async function share(){if(!profile)return;try{await navigator.clipboard.writeText(location.origin+'/?profile='+encodeURIComponent(profile.handle));ctx.toast('Linku i profilit u kopjua ✓')}catch{ctx.toast('Kopjimi dështoi.')}}
- return {load,render,save,share,scheduleSnapshot,snapshot,get:()=>profile,setTab,setPeriod,goalSave};
+ return {load,render,save,share,scheduleSnapshot,snapshot,get:()=>profile,setTab,setPeriod,selectBucket,goalSave};
 };

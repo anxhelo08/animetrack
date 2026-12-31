@@ -750,3 +750,72 @@
   #pro-content .calendar-plan label {flex:1 1 130px}
   #pro-content .calendar-plan button {flex:1 1 130px;font-size:.77rem}
 }
+
+/* The two series share a scale. Tap or tab to an interval for exact counts. */
+.trend-key, .trend-key span, .trend-details {
+  display:flex; align-items:center; gap:7px;
+}
+.trend-key, .trend-details {
+  gap:14px; font-size:.82rem; flex-wrap:wrap;
+}
+.trend-key span::before {
+  content:""; width:10px; height:10px; border-radius:3px; background:var(--purple);
+}
+.trend-key span:last-child::before, #trend-plot i:last-child {background:var(--cyan)}
+#trend-plot {display:flex; gap:2px; margin-top:8px}
+#trend-plot button {flex:1; min-width:0; font-size:clamp(.69rem,2.7vw,.81rem); padding:8px 0}
+#trend-plot span {
+  display:flex; align-items:flex-end; justify-content:center; gap:3px;
+  height:84px; margin-bottom:6px; border-bottom:1px solid var(--border);
+  background:linear-gradient(var(--border) 1px, transparent 1px) 0 0/100% 50%;
+}
+#trend-plot i {
+  width:clamp(7px,1.7vw,16px); min-height:2px;
+  background:var(--purple); border-radius:4px 4px 0 0; transform-origin:bottom;
+}
+#trend-plot i[hidden], #trend-diary[hidden] {display:none}
+.trend-details {min-height:50px; margin:4px 0 12px; gap:2px 12px; justify-content:space-between}
+#trend-diary {text-decoration:underline; text-underline-offset:4px; padding-inline:0}
+@media (prefers-reduced-motion:no-preference) {
+  @keyframes trend-rise {from {transform:scaleY(.15)}}
+  .profile-trend:has(#profile-period :focus) #trend-plot i {animation:trend-rise .24s ease-out}
+}
+
+#pro-content .at-calendar-modern .at-cal-hero {padding:4px 0 10px;gap:8px}
+#pro-content .at-calendar-modern .at-cal-toolbar {padding:10px 0;gap:8px}
+#pro-content .at-calendar-modern .calendar-plan {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,210px)) auto;
+  gap:8px; margin:10px 0 0;
+}
+#pro-content .calendar-plan :is(input,select,label) {min-width:0;width:100%;box-sizing:border-box}
+#pro-content .calendar-plan button {justify-self:start}
+#calendar-options {border-bottom:1px solid var(--border);margin-bottom:14px}
+#calendar-options summary {cursor:pointer;font-size:.84rem;font-weight:600;padding:14px 0}
+#calendar-options .at-cal-filter-bar {grid-template-columns:1fr minmax(180px,25%);padding:4px 0 12px}
+.calendar-exports,.calendar-adjacent {display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.calendar-exports {padding-bottom:14px}
+.calendar-adjacent button {min-width:44px;min-height:44px}
+.calendar-adjacent button:disabled {opacity:.38;cursor:default}
+#pro-content .at-cal-period {display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#pro-content .at113-cal-days {position:relative}
+@media (min-width:961px), (min-width:761px) and (min-height:501px) {
+  #pro-content .at-calendar-modern .at-cal-hero h2 {display:none}
+}
+@media (max-width:760px), (max-width:960px) and (max-height:500px) {
+  #pro-content .at-calendar-modern .calendar-plan {grid-template-columns:repeat(2,minmax(0,1fr))}
+  #pro-content .calendar-plan button {grid-column:1/-1;width:100%}
+  #pro-content .calendar-plan label {display:grid;grid-template-columns:minmax(0,1fr);gap:5px}
+  #pro-content .calendar-plan :is(input,select) {min-height:44px;padding:8px 5px;font-size:1rem}
+  #pro-content .at-calendar-modern .at-cal-toolbar {border-inline:0}
+  #pro-content .at-calendar-modern .at-cal-nav button {padding-inline:7px}
+  #pro-content .calendar-adjacent button:disabled {cursor:default}
+  #pro-content .at-calendar-modern .at-cal-summary {flex-wrap:wrap}
+  #calendar-options .at-cal-filter-bar {grid-template-columns:minmax(0,1fr)}
+  #pro-content .at-calendar-modern .at-cal-freshness {padding:0;background:none;font-size:.76rem}
+  #pro-content .at-cal-freshness small {display:inline;margin-left:6px}
+  #pro-content .at-calendar-modern .at-cal-nav button {min-height:44px;min-width:44px}
+}
+@media (max-width:359px) {
+  #pro-content .at-calendar-modern .calendar-plan {grid-template-columns:minmax(0,1fr)}
+}

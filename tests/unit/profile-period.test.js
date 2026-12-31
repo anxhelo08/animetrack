@@ -11,7 +11,12 @@ it.each([7, 30, 90])('compares adjacent %i-day periods across a year boundary', 
     { at: +now + 1, id: 'future' },
     { at: NaN, id: 'bad' },
   );
-  expect(profilePeriod(events, [], days, now)).toEqual({
+  const result = profilePeriod(events, [], days, now);
+  expect(result.buckets).toHaveLength(days === 7 ? 7 : 6);
+  expect(result.buckets[0].episodes).toBe(1);
+  expect(result.buckets.at(-1)).toMatchObject({ until: '2026-01-03', episodes: 1 });
+  expect(result.buckets.reduce((n, b) => n + b.episodes, 0)).toBe(2);
+  expect(result).toMatchObject({
     totals: [2, 0, 2],
     prior: [2, 0, 2],
     top: [['a', 2]],
@@ -43,6 +48,13 @@ it('counts current dated chapters once and combines active days without changing
   );
   expect(report.totals).toEqual([1, 1, 1]);
   expect(report.prior).toEqual([0, 1, 1]);
+  expect(report.buckets[5]).toMatchObject({
+    from: '2026-01-02',
+    until: '2026-01-02',
+    episodes: 1,
+    chapters: 1,
+  });
+  expect(report.buckets.reduce((n, b) => n + b.chapters, 0)).toBe(1);
   expect(row).toEqual(before);
 });
 it('orders the three most watched titles even without reading data', () => {
@@ -51,5 +63,15 @@ it('orders the three most watched titles even without reading data', () => {
     ['c', 3],
     ['b', 2],
     ['a', 1],
+  ]);
+});
+
+it('keeps consecutive local midnights in separate buckets at a clock change', () => {
+  const now = new Date(2026, 2, 30, 18);
+  const boundary = new Date(2026, 2, 30).getTime();
+  const { buckets } = profilePeriod([{ at: boundary - 1 }, { at: boundary }], [], 7, now);
+  expect(buckets.slice(-2).map((b) => [b.from, b.episodes])).toEqual([
+    ['2026-03-29', 1],
+    ['2026-03-30', 1],
   ]);
 });

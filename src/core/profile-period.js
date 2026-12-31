@@ -4,6 +4,21 @@ export function profilePeriod(episodes, library, days, now = new Date()) {
     new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset).getTime();
   const start = midnight(1 - days);
   const previous = midnight(1 - 2 * days);
+  // Each interval is closed at the start and open at the next local midnight.
+  const day = (at) => {
+    const d = new Date(at);
+    return [
+      d.getFullYear(),
+      String(d.getMonth() + 1).padStart(2, '0'),
+      String(d.getDate()).padStart(2, '0'),
+    ].join('-');
+  };
+  const span = days === 7 ? 1 : days / 6;
+  const buckets = Array.from({ length: days / span }, (_, i) => {
+    const offset = 1 - days + i * span;
+    const end = midnight(offset + span);
+    return { from: day(midnight(offset)), until: day(end - 1), end, episodes: 0, chapters: 0 };
+  });
   const totals = [0, 0, 0];
   const prior = [0, 0, 0];
   const active = new Set();
@@ -15,7 +30,12 @@ export function profilePeriod(episodes, library, days, now = new Date()) {
     const time = new Date(at);
     (current ? active : earlier).add(time.toDateString());
     (current ? totals : prior)[type]++;
-    if (current && type === 0) titles.set(id, (titles.get(id) || 0) + 1);
+    if (!current) return;
+    const bucket = buckets.find((item) => at < item.end);
+    if (type === 0) {
+      bucket.episodes++;
+      titles.set(id, (titles.get(id) || 0) + 1);
+    } else bucket.chapters++;
   }
   for (const event of episodes) count(Number(event.at), 0, event.id);
   for (const row of library || []) {
@@ -35,5 +55,5 @@ export function profilePeriod(episodes, library, days, now = new Date()) {
   totals[2] = active.size;
   prior[2] = earlier.size;
   const top = [...titles].sort((a, b) => b[1] - a[1]).slice(0, 3);
-  return { totals, prior, top };
+  return { totals, prior, top, buckets };
 }

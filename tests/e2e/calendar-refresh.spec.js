@@ -138,6 +138,7 @@ test('completed titles, confirmed sequels, source coverage and calendar controls
   await expect(page.locator('.at-cal-untracked').first()).toBeVisible();
   await page.locator('#calendar-release').selectOption('upcoming');
   await expect(page.locator('.at-cal-agenda [data-pro-action="calendar-mark"]')).toHaveCount(0);
+  await page.locator('#calendar-options summary').click();
   await page.locator('#calendar-query').fill('not a title');
   await expect(page.locator('.at-cal-empty')).toBeVisible();
   await page.locator('#calendar-query').fill('Black');
@@ -306,6 +307,7 @@ test('the default calendar includes planned, paused and dropped titles with conf
   await page.locator('[data-pro-action="calendar-view"][data-id="agenda"]').click();
   for (const status of ['planning', 'paused', 'dropped'])
     await expect(page.locator('.at-cal-agenda')).toContainText('Calendar ' + status);
+  await page.locator('#calendar-options summary').click();
   await page.locator('[data-pro-action="calendar-filter"][data-id="watching"]').click();
   await expect(page.locator('.at-cal-empty')).toBeVisible();
   expect(await page.evaluate(() => window.ATMobile113.state().anime.map((a) => a.status))).toEqual([

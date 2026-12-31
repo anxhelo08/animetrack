@@ -20,7 +20,7 @@ window.ATDiary132=function ATDiary132(ctx){
   if(owner===ctx.user?.()?.id)return;
   owner=ctx.user?.()?.id;
   reset();
-  filtersOpen=statsOpen=false;
+  filtersOpen=statsOpen=false;requestedFilters=null;
   if(editing)closeEditor();
   document.getElementById('at132-diary-form')?.reset();
  }
@@ -138,14 +138,14 @@ window.ATDiary132=function ATDiary132(ctx){
   const counts=new Map();for(const e of rows)counts.set(localDay(e.at),(counts.get(localDay(e.at))||0)+e.units);
   const cells=[];for(let i=29;i>=0;i--){const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()-i);const key=localDay(d.getTime()),n=counts.get(key)||0,level=n===0?0:n===1?1:n<=3?2:n<=6?3:4;cells.push('<span class="at132-heat-'+level+'" title="'+esc(shortDate(d))+': '+n+'"></span>')}return cells.join('');
  }
- let filtersOpen=false,statsOpen=false;
+ let filtersOpen=false,statsOpen=false,requestedFilters=null;
  function render(force=false){
   checkOwner();
   // Reuse only a committed library revision. Cloud hydration can replace the
   // state object before publishing, and a new local day changes the labels.
   const revision=ctx.revision?.(),today=localDay(Date.now());
   if(!force&&revision!=null&&cached?.revision===revision&&cached.state===state()&&cached.today===today&&cached.query===query)return cached.html;
-  if(typeof document!=='undefined'){filtersOpen=document.getElementById('diary-filters')?.open??filtersOpen;statsOpen=document.getElementById('diary-stats')?.open??statsOpen;}
+  if(typeof document!=='undefined'){filtersOpen=requestedFilters??document.getElementById('diary-filters')?.open??filtersOpen;requestedFilters=null;statsOpen=document.getElementById('diary-stats')?.open??statsOpen;}
   const all=historyEntries(),rows=filterEntries(all),sum=summary(all),undated=undatedHTML(undatedProgress(all)),groups=new Map();
   const {items,controls}=pageRows(rows,'dated'),units=new Map();
   for(const e of items){const key=localDay(e.at),arr=groups.get(key)||[];arr.push(e);groups.set(key,arr)}
@@ -242,7 +242,11 @@ window.ATDiary132=function ATDiary132(ctx){
   if(op==='diary-reset'||op==='diary-clear'){reset();ctx.rerender(true);document.querySelector('#diary-filters[open] input,.diary-range [aria-pressed="true"]')?.focus({preventScroll:true})}
  }
  function openRange(id){
-  checkOwner();reset();selectRange(id);
+  checkOwner();reset();requestedFilters=false;
+  if(!/^\d{4}-\d{2}-\d{2}~\d{4}-\d{2}-\d{2}$/.test(id))return selectRange(id);
+  const [start,end]=id.split('~');
+  if(start>end||[start,end].some(d=>localDay(d+'T12:00:00')!==d))return;
+  range='custom';from=start;until=end;requestedFilters=true;
  }
  return{render,mount,action,openRange,collect:historyEntries,filterEntries,summary,undatedProgress};
 };

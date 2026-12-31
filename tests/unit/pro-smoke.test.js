@@ -121,10 +121,16 @@ test('watch-first home replaces duplicate stats without removing legacy render n
 test('profile stats tab and goal stay inside profile',()=>{
  const w=load(),c=context(),data={anime:[],history:[],preferences:{weeklyGoal:10,notificationRead:[]}};
  c.state=()=>data;c.rerender=()=>{};c.el=id=>id==='at-profile-goal-input'?{value:'15'}:null;c.save=()=>true;
+ c.activity=()=>[{at:Date.now()-1},{at:Date.now()+86400000},{at:NaN}];
  const profile=w.ATProfiles(c);profile.setTab('stats');
+ assert.match(profile.render(),/1 \/ 10 episode/);
  assert.match(profile.render(),/OBJEKTIVI JAVOR/);
  assert.match(profile.render(),/7 ditët e javës/);
  profile.goalSave();assert.equal(data.preferences.weeklyGoal,15);
+ c.el=()=>({value:'25'});c.save=()=>false;
+ let message;c.toast=text=>{message=text};
+ profile.goalSave();assert.equal(data.preferences.weeklyGoal,15);
+ assert.match(message,/nuk u ruajt/);
 });
 test('home module is included ahead of pro app, styles and service worker cache updated',()=>{
  const html=fs.readFileSync(path.join(root,'index.html'),'utf8'),sw=fs.readFileSync(path.join(root,'src/sw.js'),'utf8'),css=fs.readFileSync(path.join(root,'src/styles/foundation.css'),'utf8');
