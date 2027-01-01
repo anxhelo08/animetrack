@@ -234,7 +234,7 @@ export function createFeatures(ctx){
    if(node?.id==='at109-default-lead')modules.smart.setDefault(node.value);
   });
   let calendarSearchTimer=null;
-  document.addEventListener('input',e=>{if(e.target?.id!=='calendar-query')return;const value=e.target.value,caret=e.target.selectionStart;clearTimeout(calendarSearchTimer);calendarSearchTimer=setTimeout(()=>{if(active!=='calendar'||!e.target.isConnected)return;const focused=document.activeElement===e.target;modules.calendar.setSearch(value);if(!focused)return;const next=$('calendar-query');next?.focus({preventScroll:true});try{next?.setSelectionRange(caret,caret)}catch{}},160)});
+  document.addEventListener('input',e=>{if(e.target?.id!=='calendar-query')return;const caret=e.target.selectionStart;modules.calendar.setSearch(e.target.value);clearTimeout(calendarSearchTimer);calendarSearchTimer=setTimeout(()=>{if(active!=='calendar'||!e.target.isConnected)return;const focused=document.activeElement===e.target;ctx.rerender();if(!focused)return;const next=$('calendar-query');next?.focus({preventScroll:true});try{next?.setSelectionRange(caret,caret)}catch{}},160)});
   document.addEventListener('change',e=>{
    if(e.target?.id==='calendar-release')modules.calendar.setRelease(e.target.value);
    if(e.target?.id==='calendar-jump'&&e.target.value)modules.calendar.action('calendar-day',e.target.value);

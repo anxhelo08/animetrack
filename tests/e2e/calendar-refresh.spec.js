@@ -139,8 +139,17 @@ test('completed titles, confirmed sequels, source coverage and calendar controls
   await page.locator('#calendar-release').selectOption('upcoming');
   await expect(page.locator('.at-cal-agenda [data-pro-action="calendar-mark"]')).toHaveCount(0);
   await page.locator('#calendar-options summary').click();
-  await page.locator('#calendar-query').fill('not a title');
+  // A concurrent filter change repaints the calendar before search settles.
+  await page.locator('#calendar-query').evaluate((input) => {
+    input.value = 'not a title';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    const release = document.querySelector('#calendar-release');
+    release.value = 'all';
+    release.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await expect(page.locator('#calendar-query')).toHaveValue('not a title');
   await expect(page.locator('.at-cal-empty')).toBeVisible();
+  await page.locator('#calendar-release').selectOption('upcoming');
   await page.locator('#calendar-query').fill('Black');
   await expect(page.locator('.at-cal-agenda')).toContainText('Black Clover');
   await expect(page.locator('#calendar-query')).toHaveAttribute('autocomplete', 'off');
