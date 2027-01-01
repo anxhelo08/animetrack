@@ -9,6 +9,7 @@ export async function openFixture(
     persistWrites = false,
     accessToken = null,
     freezeTime = true,
+    beforeNavigate,
   } = {},
 ) {
   test.setTimeout(30000);
@@ -50,6 +51,7 @@ export async function openFixture(
     });
   });
   if (freezeTime) await page.clock.setFixedTime(new Date('2026-09-30T12:00:00Z'));
+  await beforeNavigate?.();
   await page.goto('/', { waitUntil: 'domcontentloaded', timeout: 15000 });
   await page.waitForFunction(() => !document.body.classList.contains('account-booting'));
 }

@@ -130,11 +130,31 @@ test('large Manga shelf stays mounted and makes no extra cover requests on reope
     ),
   };
   const requests = [];
-  page.on('request', (r) => {
-    if (r.url().includes('/covers/fixture/')) requests.push(r.url());
+  // Use decodable covers, including those warmed at sign-in. The generic
+  // fixture answers external URLs with JSON, which the browser cannot paint.
+  await openFixture(page, {
+    owner: 'large-shelf',
+    payload,
+    beforeNavigate: () =>
+      page.route('https://uploads.mangadex.org/covers/fixture/**', (route) => {
+        requests.push(route.request().url());
+        return route.fulfill({
+          contentType: 'image/svg+xml',
+          body: '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="150"><rect width="100" height="150" fill="purple"/></svg>',
+        });
+      }),
   });
-  await openFixture(page, { owner: 'large-shelf', payload });
   test.setTimeout(90000);
+  // networkidle may already have fired before WebKit starts loading the
+  // newly visible row. Wait for the actual images at this scroll position.
+  const visibleCovers = () =>
+    page.waitForFunction(() => {
+      const visible = [...document.querySelectorAll('.reading-card img')].filter((img) => {
+        const rect = img.getBoundingClientRect();
+        return rect.bottom > 0 && rect.top < innerHeight;
+      });
+      return visible.length > 0 && visible.every((img) => img.complete && img.naturalWidth > 0);
+    });
   const open = async () => {
     if (phone) {
       await page.locator('[data-mobile-nav="library"]').click();
@@ -152,12 +172,15 @@ test('large Manga shelf stays mounted and makes no extra cover requests on reope
   const initial = requests.length;
   await page.evaluate(() => window.scrollTo({ top: 880, behavior: 'instant' }));
   await expect.poll(() => page.evaluate(() => scrollY)).toBe(880);
+  await visibleCovers();
   await page.waitForLoadState('networkidle');
   const beforeScrollReturn = requests.length;
   await page.locator(phone ? '[data-mobile-nav="home"]' : '#home-nav').click();
   await open();
   await expect.poll(() => page.evaluate(() => scrollY)).toBe(880);
+  await visibleCovers();
   await page.waitForLoadState('networkidle');
+  expect(new Set(requests).size).toBe(requests.length);
   expect(requests.length).toBe(beforeScrollReturn);
   await page.locator('.reading-more').click();
   await expect(page.locator('.reading-card')).toHaveCount(36);
