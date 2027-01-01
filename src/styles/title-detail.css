@@ -1,0 +1,396 @@
+/* Keep a single, short path from the selected part to its episodes. */
+#detail-body {
+  --detail-tint: color-mix(in srgb, var(--purple) 11%, var(--surface));
+  --detail-line: 1px solid var(--border);
+}
+#detail-body .detail-section-tabs {
+  display: flex;
+  gap: 6px;
+  margin: 12px 0;
+  overflow-x: auto;
+  border-bottom: var(--detail-line);
+}
+#detail-body .detail-section-tabs button {
+  flex: none;
+  padding: 10px;
+  min-height: 44px;
+  color: var(--muted);
+  background: none;
+  border: 0;
+  border-radius: 0;
+}
+#detail-body .detail-section-tabs button.active {
+  color: var(--purple);
+  box-shadow: inset 0 -2px var(--purple);
+}
+#detail-body.detail-tabs-enabled > [hidden],
+#detail-body .ep-article[hidden],
+#detail-body .episode-empty[hidden],
+#detail-body .episode-tools button[hidden],
+#detail-body .episode-pages:has(button:first-child:disabled):has(button:last-child:disabled) {
+  display: none !important;
+}
+#detail-body .at131-franchise {
+  min-width: 0;
+  padding: 12px;
+  margin: 12px 0;
+  max-width: 100%;
+}
+#detail-body .at131-head {
+  display: block;
+  margin: 0;
+}
+#detail-body :is(.at131-head, .part-settings) > summary {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--purple);
+  cursor: pointer;
+  line-height: 24px;
+  padding: 9px 0;
+}
+#detail-body .at137-timeline-tools {
+  margin: 2px 0 10px;
+}
+#detail-body .at131-track,
+#detail-body .at134-people,
+#detail-body.mobile-detail .season-scroller.at131-legacy-tabs {
+  position: relative;
+  display: flex !important;
+  gap: 8px;
+  max-width: 100%;
+  overflow-x: auto !important;
+  padding: 3px 2px 9px;
+  scroll-snap-type: x proximity;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+#detail-body .at131-track::before {
+  display: none;
+}
+#detail-body .at131-part {
+  flex: 0 0 min(280px, 92%);
+  scroll-snap-align: start;
+  margin: 0;
+  padding: 10px;
+  min-width: 0;
+}
+#detail-body .at131-open {
+  padding: 0;
+  min-height: 0;
+}
+#detail-body .at134-person-card {
+  flex: 0 0 130px;
+  scroll-snap-align: start;
+}
+#detail-body .season-banner {
+  display: block !important;
+  margin: 8px 0 !important;
+  padding: 12px 14px 2px !important;
+  min-width: 0;
+  border: var(--detail-line);
+  background: var(--surface);
+}
+#detail-body .season-banner > div:first-child strong {
+  font-size: 16px;
+}
+#detail-body .season-banner > div:first-child p {
+  font-size: 12px;
+  line-height: 1.5;
+  margin: 4px 0 0;
+}
+#detail-body .part-settings[open] {
+  padding-bottom: 12px;
+}
+#detail-body .part-settings .season-toolbar {
+  margin-top: 12px;
+}
+#detail-body .episode-jump,
+#detail-body .episode-tools {
+  display: flex !important;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+  padding: 6px 0;
+  background: none;
+  border: none;
+  box-shadow: none;
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+#detail-body .episode-jump label {
+  flex: 1;
+  font-size: 12px;
+  margin: 0;
+}
+#detail-body .episode-jump input {
+  width: 28%;
+  min-width: 0;
+  font-size: 16px;
+}
+#detail-body :is(.episode-jump, .episode-tools) button,
+#detail-body .episode-tools select {
+  padding: 6px 10px;
+  width: auto;
+  min-height: 44px;
+  font-size: 13px;
+}
+#detail-body .episode-tools select {
+  border: var(--detail-line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+}
+#detail-body .episode-empty {
+  font-size: 13px;
+  text-align: center;
+  color: var(--muted);
+}
+#detail-body .episode-list {
+  display: block;
+  position: relative;
+  padding: 2px;
+  margin: 4px 0 14px;
+}
+#detail-body .episode-list.folded {
+  max-height: clamp(304px, 52dvh, 395px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--purple) transparent;
+}
+#detail-body .episode-list .ep-article {
+  margin: 0 0 5px !important;
+  padding: 4px 6px !important;
+  gap: 6px;
+  min-height: 56px !important;
+  border-radius: 12px;
+  scroll-margin-top: 70px;
+}
+#detail-body .episode-list .ep-info-btn {
+  padding: 2px 0 2px 4px !important;
+  min-height: 46px !important;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+#detail-body .episode-list .ep-toggle-btn {
+  min-height: 44px;
+  padding: 6px 10px;
+}
+#detail-body .episode-list .ep-text {
+  min-width: 0;
+  flex: 1;
+}
+#detail-body .episode-list .ep-text strong {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+#detail-body .ep-info-btn .v98-mini-still {
+  width: 64px;
+  height: 42px;
+  object-fit: cover;
+  border-radius: 6px;
+}
+#detail-body .ep-info-btn:has(img:not(.art-unavailable)) .ep-num,
+#detail-body .ep-info-btn .art-unavailable {
+  display: none;
+}
+#detail-body .episode-list .ep-num {
+  flex: none;
+  width: 38px;
+  height: 36px;
+  font-variant-numeric: tabular-nums;
+}
+#detail-body .episode-list .at140-resume-episode {
+  background: var(--detail-tint);
+  outline-offset: -1px;
+}
+#ep-detail-body .art-unavailable,
+#detail-body .art-unavailable,
+.at120-card-poster .art-unavailable {
+  visibility: hidden;
+}
+#reading-view img.art-unavailable,
+#detail-body .at134-person-card .art-unavailable {
+  background: var(--surface2)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23988cc4' stroke-width='1.4'%3E%3Crect x='3' y='3' width='18' height='18' rx='3'/%3E%3Cpath d='m3 16 5-5 5 5 3-3 5 5'/%3E%3Ccircle cx='15' cy='8' r='1'/%3E%3C/svg%3E")
+    center / 34% auto no-repeat;
+  visibility: visible;
+  content: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1' height='1'/%3E");
+}
+#detail-body:not(.mobile-detail) .detail-top:not(.preview-top) .detail-stats,
+#detail-body:not(.mobile-detail) .detail-content > .progress {
+  display: none;
+}
+#detail-body:not(.mobile-detail) .product-progress.title-workspace-summary {
+  padding: 12px 16px;
+  gap: 8px;
+  margin: 0 0 16px;
+}
+#detail-body:not(.mobile-detail) .title-workspace-summary .detail-title-tools {
+  padding: 6px 0 0;
+  gap: 8px;
+}
+#detail-body:not(.mobile-detail) .title-workspace-summary p {
+  margin: 2px 0;
+}
+#detail-body:not(.mobile-detail) .detail-top:not(.preview-top) {
+  margin-bottom: 12px;
+}
+#detail-body:not(.mobile-detail) .detail-top .rating-deck {
+  margin-block: 10px;
+}
+#detail-body:not(.mobile-detail) .at123-resume-button {
+  margin-block: 8px;
+  padding: 8px;
+}
+body.at-ios-enabled #detail-modal #detail-body.mobile-detail .mobile-detail-hero {
+  padding: 108px 20px 16px !important;
+}
+body.at-ios-enabled
+  #detail-modal
+  #detail-body.mobile-detail.mobile-detail-compact
+  .mobile-detail-hero {
+  padding-top: 18px !important;
+}
+#detail-body.mobile-detail .mobile-detail-cover {
+  position: absolute;
+  top: 10px;
+  right: 16px;
+  margin: 0;
+  color: white;
+  background: #101014bf;
+  border: 1px solid #ffffff40;
+  font-size: 11px;
+}
+#detail-body.mobile-detail-compact .mobile-detail-hero h3 {
+  padding-right: 122px;
+  min-height: 36px;
+}
+#detail-body.mobile-detail .mobile-detail-hero::before {
+  background: linear-gradient(180deg, #10101415, #10101499 38%, #101014fa 78%);
+}
+#detail-body.mobile-detail .mobile-detail-cta {
+  margin: 12px 0 0;
+  width: 100%;
+}
+#detail-body.mobile-detail .mobile-detail-panel {
+  padding-top: 12px;
+}
+#detail-body.mobile-detail .mobile-watch-next {
+  background: none;
+  margin: 0 0 12px;
+  padding: 0;
+}
+#detail-body.mobile-detail .mobile-watch-next .mobile-next-heading {
+  font-size: 14px;
+  margin: 0 0 8px;
+}
+#detail-body.mobile-detail .mobile-watch-next .media-card {
+  grid-template-columns: 64px 1fr;
+  padding: 0;
+  gap: 12px;
+}
+#detail-body.mobile-detail .mobile-watch-next .media-card-art {
+  height: 68px;
+  width: 64px;
+  border-radius: 10px;
+}
+#detail-body.mobile-detail .mobile-watch-next .media-card-copy {
+  min-width: 0;
+}
+#detail-body.mobile-detail .mobile-all-seasons {
+  margin: 16px 0 8px;
+}
+#detail-body.mobile-detail .season-scroller.at131-legacy-tabs {
+  margin: 0;
+}
+#detail-body.mobile-detail .season-scroller .season-tab:not([hidden]) {
+  flex: 0 0 138px;
+  padding: 9px 11px !important;
+  min-height: 60px !important;
+  grid-template-columns: 1fr;
+  scroll-snap-align: center;
+  gap: 3px;
+}
+#detail-body.mobile-detail .season-tab strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#detail-body.mobile-detail .season-tab .at140-resume-chip,
+#detail-body.mobile-detail .season-tab small {
+  display: none !important;
+}
+#detail-body.mobile-detail .season-tab.active {
+  background: var(--detail-tint);
+}
+@media (prefers-reduced-motion: no-preference) {
+  #detail-body
+    :is(.mobile-detail-panel, .episode-list, .at134-body > section, .part-settings[open] > div) {
+    animation: title-reveal 0.16s ease-out;
+  }
+  #detail-body :is(.ep-info-btn, .ep-toggle-btn, .season-tab) {
+    transition:
+      background-color 0.15s,
+      border-color 0.15s;
+  }
+  @keyframes title-reveal {
+    from {
+      opacity: 0.55;
+      transform: translateY(4px);
+    }
+  }
+}
+#reading-view .reading-detail-cover {
+  position: relative;
+}
+#reading-view .retry-cover {
+  display: none;
+}
+#reading-view .art-unavailable + .retry-cover {
+  display: block;
+  position: absolute;
+  bottom: 4px;
+  left: 4px;
+  right: 4px;
+  min-height: 44px;
+  padding: 5px;
+  font-size: 12px;
+}
+#detail-body .at131-copy small {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+#detail-body .at131-score small {
+  display: none;
+}
+#detail-body .at131-rate select {
+  max-width: 120px;
+}
+#detail-body .at131-rate span {
+  white-space: nowrap;
+}
+#detail-body .episode-list:has(.episode-empty:not([hidden])) {
+  max-height: none;
+}
+#detail-body .episode-jump label {
+  flex: 0 1 auto;
+}
+#detail-body .episode-jump {
+  justify-content: flex-start;
+}
+#detail-body.mobile-detail .episode-jump input {
+  max-width: 112px;
+}
+#detail-body.mobile-detail .episode-jump label {
+  flex: 1;
+}
+#detail-body.mobile-detail .mobile-timeline button {
+  min-height: 44px;
+}

@@ -1,3 +1,4 @@
+import { artworkSource } from './artwork.js';
 import '../styles/reading.css';
 import { matchesLibraryQuery, weebCentralLink } from '../core/library-discovery.js';
 import {
@@ -88,10 +89,12 @@ export function createReading(ctx) {
     Number.isFinite(Date.parse(stamp)) ? new Date(stamp).toLocaleDateString('sq-AL') : '';
   const button = (action, text, id = '', className = 'ghost', extra = '') =>
     `<button type="button" class="${className}" data-reading-action="${action}" data-id="${esc(id)}" ${extra}>${text}</button>`;
-  const image = (row, eager = false) =>
-    ctx.poster(row.cover)
-      ? `<img src="${esc(ctx.poster(row.cover))}" alt="" loading="${eager ? 'eager' : 'lazy'}" decoding="async" referrerpolicy="no-referrer">`
+  const image = (row, eager = false) => {
+    const src = artworkSource(ctx.poster(row.cover));
+    return src
+      ? `<img src="${esc(src)}" alt="" loading="${eager ? 'eager' : 'lazy'}" decoding="async" referrerpolicy="no-referrer">`
       : `<span class="reading-cover-empty" aria-hidden="true">${navIcon('reading')}</span>`;
+  };
   const statusOptions = (current) =>
     Object.entries(READING_STATUS)
       .map(
@@ -419,7 +422,7 @@ export function createReading(ctx) {
       visible = ordered.slice(chapterPage * 30, chapterPage * 30 + 30),
       first = visible[0] || 0,
       last = visible.at(-1) || 0;
-    return `<section class="reading-detail" aria-label="Detajet e leximit">${button('back', '← Kthehu', '', 'reading-back')}<div class="reading-detail-top"><div class="reading-detail-cover">${image(row)}</div><div><span class="reading-eyebrow">${label(row)}${row.year ? ' · ' + row.year : ''}</span><h3 id="reading-detail-title" tabindex="-1">${esc(row.title)}</h3><p>${esc(row.genres)}</p><p class="reading-source-freshness">Burimi: ${esc(row.chapterSource || (row.source === 'weebcentral' ? 'WeebCentral' : row.source === 'jikan' ? 'MyAnimeList / Jikan' : row.source === 'mangadex' ? 'MangaDex' : row.source === 'mangaupdates' ? 'MangaUpdates' : 'AniList'))}${row.checkedAt ? ' · Kontrolluar ' + date(row.checkedAt) : ' · Ende pa kontroll të ri'} · Progresi personal ruhet veçmas.</p><div class="reading-facts"><span>${row.totalChapters ? row.totalChapters + (row.publicationStatus === 'RELEASING' ? ' kapituj publikuar' : ' kapituj') : 'Numri aktual ende i pakonfirmuar'}</span>${row.publishedEntries ? '<span>WeebCentral · ' + row.publishedEntries + ' publikime (përfshirë shtesat)</span>' : ''}<span>${row.totalVolumes ? row.totalVolumes + ' vëllime' : 'Vëllimet ende të pakonfirmuara'}</span><span>${row.publicationStatus === 'RELEASING' ? 'Në botim' : row.publicationStatus === 'FINISHED' ? 'Botim i përfunduar' : row.publicationStatus === 'HIATUS' ? 'Në pauzë' : 'Publikimi i pakonfirmuar'}</span>${row.communityScore ? `<span>${row.source === 'jikan' ? 'MyAnimeList' : row.source === 'mangaupdates' ? 'MangaUpdates' : 'AniList'} · ★ ${row.communityScore}/10</span>` : ''}</div>${sourceAction(row)}<p class="reading-handoff-note">Hapet në skedë të re. Shëno kapitullin pasi ta lexosh.</p>${button('copy-title', 'Kopjo titullin', row.id, 'ghost')}<p id="reading-copy-status" role="status"></p>${detailInfo(row, tracked)}${row.synopsis ? `<details open class="reading-synopsis"><summary>Përshkrimi</summary><p>${esc(row.synopsis)}</p></details>` : ''}${tracked ? `<div class="reading-detail-actions">${button('next', 'Vazhdo', row.id, 'primary', nextChapter(tracked) ? '' : 'disabled')}${button('favorite', tracked.favorite ? '♥ E preferuar' : '♡ Shto te të preferuarat', row.id, 'ghost', `aria-pressed="${tracked.favorite}"`)}${button('edit', 'Ndrysho titullin', row.id)}${button('detail-tab', 'Shënimet dhe statusi', 'notes')}</div><details class="reading-manage"><summary>Menaxho titullin</summary><div>${button('last-chapter', 'Hap kapitullin e fundit', row.id, 'ghost', row.totalChapters ? '' : 'disabled')}${button('restart', 'Rifillo leximin', row.id, 'ghost', tracked.chaptersRead.length || tracked.volumesRead ? '' : 'disabled')}${button('delete', 'Hiq nga biblioteka', row.id, 'reading-delete')}</div></details>` : button('add', '+ Në listën time', row.id, 'primary')}</div></div>${detailTabs(row)}${
+    return `<section class="reading-detail" aria-label="Detajet e leximit">${button('back', '← Kthehu', '', 'reading-back')}<div class="reading-detail-top"><div class="reading-detail-cover">${image(row, true)}${row.cover ? button('retry-cover', 'Provo përsëri', row.id, 'ghost retry-cover') : ''}</div><div><span class="reading-eyebrow">${label(row)}${row.year ? ' · ' + row.year : ''}</span><h3 id="reading-detail-title" tabindex="-1">${esc(row.title)}</h3><p>${esc(row.genres)}</p><p class="reading-source-freshness">Burimi: ${esc(row.chapterSource || (row.source === 'weebcentral' ? 'WeebCentral' : row.source === 'jikan' ? 'MyAnimeList / Jikan' : row.source === 'mangadex' ? 'MangaDex' : row.source === 'mangaupdates' ? 'MangaUpdates' : 'AniList'))}${row.checkedAt ? ' · Kontrolluar ' + date(row.checkedAt) : ' · Ende pa kontroll të ri'} · Progresi personal ruhet veçmas.</p><div class="reading-facts"><span>${row.totalChapters ? row.totalChapters + (row.publicationStatus === 'RELEASING' ? ' kapituj publikuar' : ' kapituj') : 'Numri aktual ende i pakonfirmuar'}</span>${row.publishedEntries ? '<span>WeebCentral · ' + row.publishedEntries + ' publikime (përfshirë shtesat)</span>' : ''}<span>${row.totalVolumes ? row.totalVolumes + ' vëllime' : 'Vëllimet ende të pakonfirmuara'}</span><span>${row.publicationStatus === 'RELEASING' ? 'Në botim' : row.publicationStatus === 'FINISHED' ? 'Botim i përfunduar' : row.publicationStatus === 'HIATUS' ? 'Në pauzë' : 'Publikimi i pakonfirmuar'}</span>${row.communityScore ? `<span>${row.source === 'jikan' ? 'MyAnimeList' : row.source === 'mangaupdates' ? 'MangaUpdates' : 'AniList'} · ★ ${row.communityScore}/10</span>` : ''}</div>${sourceAction(row)}<p class="reading-handoff-note">Hapet në skedë të re. Shëno kapitullin pasi ta lexosh.</p>${button('copy-title', 'Kopjo titullin', row.id, 'ghost')}<p id="reading-copy-status" role="status"></p>${detailInfo(row, tracked)}${row.synopsis ? `<details open class="reading-synopsis"><summary>Përshkrimi</summary><p>${esc(row.synopsis)}</p></details>` : ''}${tracked ? `<div class="reading-detail-actions">${button('next', 'Vazhdo', row.id, 'primary', nextChapter(tracked) ? '' : 'disabled')}${button('favorite', tracked.favorite ? '♥ E preferuar' : '♡ Shto te të preferuarat', row.id, 'ghost', `aria-pressed="${tracked.favorite}"`)}${button('edit', 'Ndrysho titullin', row.id)}${button('detail-tab', 'Shënimet dhe statusi', 'notes')}</div><details class="reading-manage"><summary>Menaxho titullin</summary><div>${button('last-chapter', 'Hap kapitullin e fundit', row.id, 'ghost', row.totalChapters ? '' : 'disabled')}${button('restart', 'Rifillo leximin', row.id, 'ghost', tracked.chaptersRead.length || tracked.volumesRead ? '' : 'disabled')}${button('delete', 'Hiq nga biblioteka', row.id, 'reading-delete')}</div></details>` : button('add', '+ Në listën time', row.id, 'primary')}</div></div>${detailTabs(row)}${
       tracked
         ? `<div class="reading-detail-grid"><section class="reading-panel"><div class="reading-section-title"><h4>Kapitujt e mi</h4><p>${tracked.chaptersRead.length} të lexuar nga ${row.totalChapters || 'një total ende i panjohur'}${!row.totalChapters ? ' · Shëno vetëm kapitujt që ke lexuar.' : ''}</p></div><div class="reading-chapter-tools"><label class="reading-field">Kërko kapitull<input id="reading-chapter-query" type="search" inputmode="numeric" maxlength="5" placeholder="Numri i kapitullit" value="${esc(chapterQuery)}"></label><label class="reading-field">Renditja<select id="reading-chapter-sort"><option value="asc" ${chapterSort === 'asc' ? 'selected' : ''}>1 → ${max}</option><option value="desc" ${chapterSort === 'desc' ? 'selected' : ''}>${max} → 1</option></select></label><label class="reading-field">Vëllimi<select id="reading-volume"><option value="all">Të gjithë kapitujt</option>${(row.volumeRanges || []).map((item) => `<option value="${item.volume}" ${volume === String(item.volume) ? 'selected' : ''}>Vëllimi ${item.volume} · ${item.start}–${item.end}</option>`).join('')}</select></label></div>${!row.volumeRanges?.length ? '<p class="reading-volume-note">Ndarja sipas vëllimeve nuk është dhënë nga katalogu. Mund ta përcaktosh te “Ndrysho titullin”.</p>' : ''}<div class="reading-chapters">${
             visible
@@ -601,7 +604,12 @@ export function createReading(ctx) {
       } else {
         const oldImage = previous?.querySelector('.reading-cover img');
         const newImage = node.querySelector('.reading-cover img');
-        if (oldImage && newImage && oldImage.getAttribute('src') === newImage.getAttribute('src')) {
+        if (
+          oldImage &&
+          newImage &&
+          artworkSource(oldImage.dataset.tried || oldImage.getAttribute('src')) ===
+            newImage.getAttribute('src')
+        ) {
           oldImage.loading = newImage.getAttribute('loading');
           newImage.replaceWith(oldImage);
         }
@@ -886,6 +894,27 @@ export function createReading(ctx) {
     const op = target.dataset.readingAction,
       id = target.dataset.id,
       row = saved(id);
+    if (op === 'retry-cover') {
+      const img = target.parentElement.querySelector('img');
+      const src = ctx.poster(find(id)?.cover);
+      if (!img || !src) return;
+      img.addEventListener(
+        'load',
+        () => {
+          const card = libraryCards.get(id)?.querySelector('img.art-unavailable');
+          if (card && (card.dataset.tried || card.src) === src) {
+            card.classList.remove('art-unavailable');
+            delete card.dataset.tried;
+            card.src = img.src;
+          }
+        },
+        { once: true },
+      );
+      img.classList.remove('art-unavailable');
+      delete img.dataset.tried;
+      img.src = src;
+      return;
+    }
     if (op === 'copy-title') {
       const item = find(id);
       if (!item) return;

@@ -114,6 +114,11 @@ test('late detail providers stay in their own mobile panels on cold, warm and se
   fail = false;
   await cast.locator('[data-at134-refresh]').click();
   await expect(cast).toContainText('Aktori 10010');
+  fail = true;
+  await cast.locator('[data-at134-refresh]').click();
+  await expect(cast).toContainText('Përditësimi dështoi');
+  await expect(cast).toContainText('Aktori 10010');
+  fail = false;
   await page.locator('[data-mobile-detail-tab="episodes"]').click();
   await page.locator('[data-season="part-102"]').click();
   await page.locator('[data-mobile-detail-tab="cast"]').click();

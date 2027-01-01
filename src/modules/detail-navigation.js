@@ -2,8 +2,8 @@
 export function createDetailNavigation(ctx) {
   const views = new WeakMap();
   const episodeSelector =
-    '.seasons-topline,.season-scroller,.season-banner,.episode-jump,.episode-list,.episode-pages,.season-info,.at140-hidden-parts';
-  function attach(root, id) {
+    '.seasons-topline,.season-scroller,.season-banner,.episode-jump,.episode-list,.episode-tools,.at131-franchise,.episode-pages,.season-info,.at140-hidden-parts';
+  function attach(root, id, focus) {
     const row = ctx.state().anime.find((row) => row.id === id);
     if (!root || !row) return;
     const owner = ctx.user()?.id || 'guest';
@@ -70,6 +70,77 @@ export function createDetailNavigation(ctx) {
         ctx.toast('Shënimet u ruajtën ✓');
       });
     }
+    const settings = root.querySelector('.part-settings');
+    if (settings) {
+      settings.open = !!view.settings;
+      settings.ontoggle = () => {
+        if (settings.isConnected) view.settings = settings.open;
+      };
+      const heading = root.querySelector('.seasons-topline');
+      for (const node of root.querySelectorAll(
+        '.season-toolbar,.at1210-legend,.season-note,#pro-rewatch',
+      ))
+        settings.append(node);
+      heading?.remove();
+    }
+    const list = root.querySelector('.episode-list');
+    const rows = [...(list?.querySelectorAll('.ep-article') || [])];
+    if (rows.length) {
+      const first = rows[0].querySelector('[data-season-ep]').dataset;
+      const key = first.seasonEp + ':' + first.ep;
+      if (focus || view.page !== key) {
+        view.filter = '';
+        view.expanded = false;
+      }
+      view.page = key;
+      const tools = document.createElement('div'),
+        empty = document.createElement('p');
+      tools.className = 'episode-tools';
+      empty.className = 'episode-empty';
+      empty.setAttribute('role', 'status');
+      empty.textContent = 'Asnjë episod në këtë faqe me këtë filtër.';
+      list.before(tools);
+      list.prepend(empty);
+      window.ATHTML.renderHTML(
+        tools,
+        `<select aria-label="Filtro episodet e faqes"><option value="">Të gjitha</option><option value="new">Pa parë</option><option value="seen">Të para</option>${list.querySelector('.at1210-filler') ? '<option value="filler">Filler</option>' : ''}</select><span role="status"></span><button type="button" class="ghost"></button>`,
+      );
+      const filter = tools.querySelector('select'),
+        toggle = tools.querySelector('button');
+      filter.value = view.filter;
+      function update() {
+        view.filter = filter.value;
+        let count = 0;
+        for (const item of rows) {
+          const seen = item.classList.contains('seen');
+          item.hidden =
+            filter.value === 'new'
+              ? seen
+              : filter.value === 'seen'
+                ? !seen
+                : filter.value === 'filler' && !item.classList.contains('at1210-filler');
+          if (!item.hidden) count++;
+        }
+        empty.hidden = count > 0;
+        tools.querySelector('span').textContent = count + ' / ' + rows.length;
+        toggle.hidden = count <= 6;
+        toggle.textContent = view.expanded ? 'Mblidh' : 'Zgjero listën';
+        toggle.setAttribute('aria-expanded', String(!!view.expanded));
+        list.classList.toggle('folded', !toggle.hidden && !view.expanded);
+        const target = focus
+          ? rows.find((item) => Number(item.querySelector('[data-ep]').dataset.ep) === focus)
+          : list.querySelector('.at140-resume-episode:not([hidden])');
+        requestAnimationFrame(() => {
+          if (list.isConnected) list.scrollTop = target ? target.offsetTop - 60 : 0;
+        });
+      }
+      filter.onchange = update;
+      toggle.onclick = () => {
+        view.expanded = !view.expanded;
+        update();
+      };
+      update();
+    }
     if (
       window.matchMedia?.('(max-width:760px), (max-width:960px) and (max-height:500px)').matches
     ) {
@@ -79,6 +150,7 @@ export function createDetailNavigation(ctx) {
       return;
     }
     root.classList.add('detail-tabs-enabled');
+    if (focus) view.tab = 'episodes';
     function paint() {
       for (const child of root.children) {
         if (
@@ -104,6 +176,10 @@ export function createDetailNavigation(ctx) {
                   ? !related
                   : false;
       }
+      const active = root.querySelector('.at131-part.active');
+      const track = active?.parentElement;
+      if (track?.clientWidth)
+        track.scrollLeft = active.offsetLeft - (track.clientWidth - active.offsetWidth) / 2;
       for (const button of root.querySelectorAll('[data-detail-section]')) {
         const chosen = button.dataset.detailSection === view.tab;
         button.classList.toggle('active', chosen);
@@ -120,7 +196,7 @@ export function createDetailNavigation(ctx) {
           ['overview', 'Përmbledhje'],
           ['episodes', row.format === 'MOVIE' ? 'Shikimi' : 'Episodet'],
           ['notes', 'Shënimet e mia'],
-          ['related', 'Tituj të lidhur'],
+          ['related', 'Aktorët dhe rendi'],
         ]
           .map(
             ([key, title]) =>
@@ -135,9 +211,18 @@ export function createDetailNavigation(ctx) {
         const button = event.target.closest('[data-detail-section]');
         if (button) {
           view.tab = button.dataset.detailSection;
+          if (view.tab === 'related')
+            root.querySelector('[data-detail-slot="cast"]')?.setAttribute('open', '');
           paint();
         }
       });
+    }
+    for (const panel of root.querySelectorAll('[data-detail-slot]')) {
+      const key = panel.dataset.detailSlot;
+      panel.open = !!view[key] || (key === 'cast' && view.tab === 'related');
+      panel.ontoggle = () => {
+        if (panel.isConnected) view[key] = panel.open;
+      };
     }
     notes(root);
     if (!view.observer) {

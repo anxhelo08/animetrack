@@ -229,6 +229,7 @@ export function applyReadingUpdate(row, fresh, stamp = new Date().toISOString())
   row.chapterReleases = [...events.values()].sort((a, b) => a.chapter - b.chapter).slice(-300);
   row.totalChapters = total;
   row.totalVolumes = Math.max(number(fresh.totalVolumes, 1000), row.totalVolumes);
+  if (!row.cover && fresh.cover) row.cover = url(fresh.cover);
   row.publicationStatus = fresh.publicationStatus || row.publicationStatus;
   if (fresh.weebCentralId) row.weebCentralId = fresh.weebCentralId;
   if (fresh.publishedEntries) row.publishedEntries = number(fresh.publishedEntries, 20000);

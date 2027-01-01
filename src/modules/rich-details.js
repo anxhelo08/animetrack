@@ -18,8 +18,8 @@ window.ATRich134=function ATRich134(ctx){
  const kind=a=>{const source=String(a?.source||''),format=String(a?.format||'').toUpperCase();if(format==='MOVIE'&&['TMDB','OMDb','Cinemeta','Wikidata'].includes(source))return'movie';if(source==='TVMaze'||format==='TV_SERIES')return'tv';return'anime'};
  const tmdbHeaders=t=>({accept:'application/json',Authorization:'Bearer '+t});
 
- function cacheGet(bucket,key){
-  try{const all=JSON.parse(localStorage.getItem(bucket)||'{}'),row=all?.[key];if(!row||!row.at||Date.now()-row.at>TTL)return null;return row.data||null}catch{return null}
+ function cacheGet(bucket,key,stale=false){
+  try{const all=JSON.parse(localStorage.getItem(bucket)||'{}'),row=all?.[key];if(!row||!row.at||(!stale&&Date.now()-row.at>TTL))return null;return row.data||null}catch{return null}
  }
  function cacheSet(bucket,key,data){
   try{const all=JSON.parse(localStorage.getItem(bucket)||'{}');all[key]={at:Date.now(),data};const rows=Object.entries(all).sort((a,b)=>Number(b[1]?.at||0)-Number(a[1]?.at||0)).slice(0,100);localStorage.setItem(bucket,JSON.stringify(Object.fromEntries(rows)))}catch{}
@@ -111,6 +111,8 @@ window.ATRich134=function ATRich134(ctx){
  async function loadTitle(a,part,{force=false}={}){
   const key=titleKey(a,part);if(!force){const hit=cacheGet(TITLE_CACHE,key);if(hit)return{...hit,cached:true}}
   let data;if(kind(a)==='anime')data=await animeRich(a,part);else if(kind(a)==='tv')data=await tvRich(a);else data=await movieRich(a);
+  const saved=cacheGet(TITLE_CACHE,key,true);
+  if(['cast','staff'].some(field=>saved?.[field]?.length&&!data[field]?.length))return {...saved,stale:true};
   data={...data,checkedAt:new Date().toISOString()};cacheSet(TITLE_CACHE,key,data);return data;
  }
 
@@ -174,7 +176,7 @@ window.ATRich134=function ATRich134(ctx){
   const related=(data.relatedReading||[]).length?'<section class="at134-reading-relations"><h5>Bazuar në Manga / Manhwa</h5><p>Lidhje të konfirmuara nga AniList; kapitulli i vazhdimit nuk hamendësohet.</p>'+data.relatedReading.map(item=>'<a href="https://anilist.co/manga/'+Number(item.id)+'" target="_blank" rel="noopener noreferrer">'+esc(item.title)+' · '+esc(item.relation)+'</a>'+(!window.matchMedia('(max-width:760px), (max-width:960px) and (max-height:500px)').matches?'<button type="button" class="ghost" data-related-reading="'+esc(item.title)+'">Gjeje te leximi →</button>':'')).join('')+'</section>':'';
   return related+metaHTML(data)+setup+cast+staff+empty+'<div class="at134-source"><span>Burimi: '+esc(data.source||'')+'</span>'+(data.trailer?'<a href="'+esc(data.trailer)+'" target="_blank" rel="noopener noreferrer">▶ Trailer ↗</a>':'')+(data.sourceUrl?'<a href="'+esc(data.sourceUrl)+'" target="_blank" rel="noopener noreferrer">Burimi ↗</a>':'')+'</div>';
  }
- function shell(){return'<section class="at134-rich"><header><div><h4>Aktorët dhe krijuesit</h4><p>Hap një person dhe eksploro filmat, serialet ose animet ku ka punuar.</p></div><button type="button" class="ghost" data-at134-refresh>↻</button></header><div class="at134-body"><div class="at134-loading"><span></span><div><strong>Po ngarkohen njerëzit…</strong><small>Cast, staff dhe lidhjet e veprave.</small></div></div></div></section>'}
+ function shell(){return'<section class="at134-rich"><header><div><h4>Aktorët dhe krijuesit</h4><p>Hap një person dhe eksploro filmat, serialet ose animet ku ka punuar.</p></div><button type="button" class="ghost" aria-label="Përditëso aktorët" data-at134-refresh>↻</button></header><div class="at134-body"><div class="at134-loading"><span></span><div><strong>Po ngarkohen njerëzit…</strong><small>Cast, staff dhe lidhjet e veprave.</small></div></div></div></section>'}
  async function attach(root,a,part){
   if(!root||!a)return;root.querySelector('.at134-rich')?.remove();
   const host=document.createElement('div');window.ATHTML.renderHTML(host,shell());
@@ -184,8 +186,32 @@ window.ATRich134=function ATRich134(ctx){
   panel?.querySelector('[data-mobile-cast-empty]')?.remove();
   if(slot)slot.append(section);else if(panel)panel.prepend(section);else if(anchor?.parentNode)anchor.parentNode.insertBefore(section,anchor);else root.append(section);
   const body=section.querySelector('.at134-body'),seq=++requestSeq;
-  const paint=async force=>{window.ATHTML.renderHTML(body,'<div class="at134-loading"><span></span><div><strong>Po ngarkohen njerëzit…</strong><small>Cast, staff dhe filmografia.</small></div></div>');try{const data=await loadTitle(a,part,{force});if(seq===requestSeq&&section.isConnected)window.ATHTML.renderHTML(body,titleHTML(data))}catch(err){console.warn('Rich Details',err);if(seq===requestSeq&&section.isConnected)window.ATHTML.renderHTML(body,'<div class="at134-empty">Detajet e avancuara nuk u ngarkuan. Provo rifresko.</div>')}};
-  section.querySelector('[data-at134-refresh]')?.addEventListener('click',()=>void paint(true));
+  const refresh=section.querySelector('[data-at134-refresh]');
+  const notice=document.createElement('p');
+  notice.setAttribute('role','status');
+  body.before(notice);
+  const paint=async force=>{
+   const saved=cacheGet(TITLE_CACHE,titleKey(a,part),true);
+   notice.hidden=true;
+   if(!force&&saved)window.ATHTML.renderHTML(body,titleHTML(saved));
+   refresh.disabled=true;
+   body.setAttribute('aria-busy','true');
+   try{
+    const data=await loadTitle(a,part,{force});
+    if(seq!==requestSeq||!section.isConnected)return;
+    if(data.stale)throw Error('Incomplete credits');
+    if(!data.cached)window.ATHTML.renderHTML(body,titleHTML(data));
+   }catch{
+    if(seq!==requestSeq||!section.isConnected)return;
+    body.querySelector('.at134-loading')?.remove();
+    notice.hidden=false;
+    notice.textContent=body.childElementCount?'Përditësimi dështoi. Po shfaqen të dhënat e ruajtura.':'Detajet e avancuara nuk u ngarkuan. Provo përsëri.';
+   }finally{
+    refresh.disabled=false;
+    body.removeAttribute('aria-busy');
+   }
+  };
+  refresh.addEventListener('click',()=>void paint(true));
   section.addEventListener('click',e=>{if(!e.target.closest('[data-at134-settings]'))return;ctx.closeDetail?.();ctx.navigate('explore');requestAnimationFrame(()=>{const d=document.getElementById('movie-provider-settings');if(d){d.open=true;d.scrollIntoView({behavior:'smooth',block:'center'});document.getElementById('tmdb-token-input')?.focus()}})});
   await paint(false);
  }

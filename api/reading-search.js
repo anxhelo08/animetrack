@@ -12,7 +12,7 @@ import {
   combineCatalogs,
   publishedReadingChapters,
 } from '../src/modules/reading-catalog.js';
-import { searchMangaDex } from '../src/modules/mangadex-catalog.js';
+import { searchMangaDex, mangaDexItem } from '../src/modules/mangadex-catalog.js';
 const cache = createRequestCache();
 const uuid = (v) => /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(v || '');
 async function chapterDetails(md, mu, signal) {
@@ -22,13 +22,23 @@ async function chapterDetails(md, mu, signal) {
     if (!mu)
       jobs.push(
         (async () => {
-          const meta = await catalogJSON('https://api.mangadex.org/manga/' + md, {
-            signal,
-            timeoutMs: 2500,
-          });
+          const meta = await catalogJSON(
+            'https://api.mangadex.org/manga/' + md + '?includes[]=cover_art',
+            {
+              signal,
+              timeoutMs: 2500,
+            },
+          );
           if (meta.data?.id !== md) throw Error('Identity mismatch');
           const id = mangaUpdatesID(meta.data.attributes?.links?.mu);
-          return id ? mangaUpdatesDetails(id, signal) : {};
+          const metadata = mangaDexItem(meta.data);
+          const updates = id
+            ? await mangaUpdatesDetails(id, signal).catch((error) => {
+                if (signal.aborted || !metadata.cover) throw error;
+                return {};
+              })
+            : {};
+          return metadata.cover ? { ...updates, cover: metadata.cover } : updates;
         })(),
       );
   }
@@ -37,7 +47,9 @@ async function chapterDetails(md, mu, signal) {
     good = done.filter((r) => r.status === 'fulfilled').map((r) => r.value);
   if (!good.length) throw Error('Chapter metadata unavailable');
   const best = good.reduce((a, b) => ((b.totalChapters || 0) > (a.totalChapters || 0) ? b : a), {});
+  const cover = good.find((row) => row.cover)?.cover;
   return {
+    ...(cover && { cover }),
     totalChapters: best.totalChapters || 0,
     publicationStatus: best.publicationStatus || '',
     chapterSource: best.chapterSource || '',
@@ -112,7 +124,9 @@ export function createHandler({
                 return;
               try {
                 const fresh = await details(row.mangaDexId || '', row.mangaUpdatesId || '', signal);
+                const cover = row.cover || fresh.cover;
                 Object.assign(row, fresh);
+                if (cover) row.cover = cover;
               } catch {}
             }),
           );

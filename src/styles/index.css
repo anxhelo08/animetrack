@@ -34,6 +34,7 @@ franchise.css diary.css watch.css rich-details.css provider-sync.css performance
 @import "./catalog-search.css";
 @import "./reading-shell.css";
 @import "./calendar-modern.css";
+@import "./title-detail.css";
 
 :root { --at-ui-ready: 1; }
 .app[hidden] { display: none !important; }

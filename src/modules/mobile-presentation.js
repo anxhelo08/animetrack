@@ -1,3 +1,4 @@
+import { artworkSource } from './artwork.js';
 import { MediaCard, mobilePartLabel, mobileEpisodeLabel } from './media-card.js';
 import { navIcon } from './nav-icons.js';
 import { createMobileHomeModel } from './mobile-home-model.js';
@@ -447,7 +448,7 @@ export function createMobilePresentation(ctx) {
       }
     }
   }
-  function detail(id) {
+  function detail(id, nx) {
     if (!phone.matches) return;
     const root = $('detail-body'),
       a = ctx.state().anime.find((a) => a.id === id);
@@ -462,12 +463,12 @@ export function createMobilePresentation(ctx) {
     const top = root.querySelector(':scope > .at150-movie-hero,:scope > .detail-top');
     if (top) {
       top.classList.add('mobile-detail-hero');
-      const art = ctx.poster(a.backdrop || a.cover || '');
+      const art = artworkSource(ctx.poster(a.backdrop) || ctx.poster(a.cover));
       if (art)
         window.ATHTML.insertHTML(
           top,
           'afterbegin',
-          `<img class="mobile-detail-backdrop" src="${esc(art)}" alt="" referrerpolicy="no-referrer">`,
+          `<img class="mobile-detail-backdrop" data-cover="${esc(ctx.poster(a.cover) || '')}" src="${esc(art)}" alt="" referrerpolicy="no-referrer">`,
         );
     }
     if (top) {
@@ -479,11 +480,11 @@ export function createMobilePresentation(ctx) {
       coverToggle.textContent = detailCompact ? 'Shfaq kopertinën' : 'Zvogëlo kopertinën';
       top.append(coverToggle);
     }
-    const nx = ctx.nextEpisode(a);
     const summary = root.querySelector('.product-progress');
     if (summary) {
       summary.classList.add('mobile-watch-next');
       const meta = nx?.season.episodes?.find((e) => e.number === nx.n);
+
       const label = nx ? episode(a, nx) : '';
       const cta = nx
         ? ctx.count(a)
@@ -497,6 +498,11 @@ export function createMobilePresentation(ctx) {
         `<h3 class="mobile-next-heading">Episodi i radhës</h3>${nx ? card({ ...a, cover: meta?.image || a.cover }, { variant: 'Compact', episode: true, eyebrow: label, subtitle: meta?.title || (nx.season.format === 'MOVIE' ? nx.season.subtitle || a.title : 'Episodi ' + nx.n), meta: [a.runtime ? a.runtime + ' min' : '', meta?.aired || meta?.airedAt ? new Date(meta.aired || meta.airedAt).toLocaleDateString('sq-AL') : ''].filter(Boolean).join(' · ') }) : empty('Je në hap me episodet e transmetuara.')}${cta ? `<button type="button" class="primary mobile-detail-cta" ${nx ? 'data-mobile-action="episode"' : 'data-pro-action="rewatch-start"'} data-id="${esc(a.id)}">${navIcon('watch')}<span>${esc(cta)}</span></button>` : ''}`,
       );
     }
+    if (nx)
+      for (const button of summary?.querySelectorAll('[data-mobile-action="episode"]') || []) {
+        button.dataset.mobileSeason = nx.season.id;
+        button.dataset.mobileEpisode = nx.n;
+      }
     const tabs = document.createElement('nav');
     tabs.className = 'mobile-detail-tabs';
     tabs.setAttribute('aria-label', 'Seksionet e titullit');
@@ -540,23 +546,34 @@ export function createMobilePresentation(ctx) {
         }),
       );
     }
+    panels.overview.addEventListener('click', (event) => {
+      if (event.target.closest('[data-at131-part]')) detailTab = 'episodes';
+    });
     const chronology = a.seasons
       .filter((s) => !s.hidden)
       .map(
         (s) =>
-          `<li><span class="mobile-timeline-dot"></span><div><strong>${esc(mobilePartLabel(s, ctx.seasonNumber(a, s)))}</strong><p>${esc(s.subtitle || s.title || a.title)}</p><small>${esc(s.releaseStart || String(s.year || 'Data ende e panjohur'))} · ${s.watched.length}/${s.total || '?'}</small></div></li>`,
+          `<li><span class="mobile-timeline-dot"></span><div><button type="button" class="ghost" data-timeline-part="${esc(s.id)}">${esc(mobilePartLabel(s, ctx.seasonNumber(a, s)))} →</button><p>${esc(s.subtitle || s.title || a.title)}</p><small>${esc(s.releaseStart || String(s.year || 'Data ende e panjohur'))} · ${s.watched.length}/${s.total || '?'}</small></div></li>`,
       )
       .join('');
     window.ATHTML.renderHTML(
       panels.timeline,
       `<h3>Historia sipas publikimit</h3><ol class="mobile-timeline">${chronology}</ol>`,
     );
+    panels.timeline.addEventListener('click', (event) => {
+      const id = event.target.closest('[data-timeline-part]')?.dataset.timelinePart;
+      if (!id || !seasons) return;
+      detailTab = 'episodes';
+      [...seasons.querySelectorAll('.season-tab')]
+        .find((button) => button.dataset.season === id)
+        ?.click();
+    });
     // Move existing nodes with their controls; never rebuild or reinterpret tracking actions.
     for (const node of [...root.children]) {
       if ([top, tabs, summary].includes(node)) continue;
       if (
         node.matches(
-          '.seasons-topline,.season-scroller,.season-banner,.episode-jump,.episode-list,.episode-pages,.season-info,.season-note,.at123-resume-button',
+          '.seasons-topline,.season-scroller,.season-banner,.episode-jump,.episode-list,.episode-pages,.season-info,.season-note,.at140-hidden-parts,.at1210-legend,.at123-resume-button',
         )
       )
         panels.episodes.append(node);
@@ -592,8 +609,6 @@ export function createMobilePresentation(ctx) {
       const node = top?.querySelector(selector);
       if (node) panels.overview.append(node);
     }
-    const synopsis = panels.overview.querySelector('.product-secondary');
-    if (synopsis) synopsis.open = true;
     if (!panels.cast.children.length)
       window.ATHTML.renderHTML(
         panels.cast,
@@ -615,17 +630,6 @@ export function createMobilePresentation(ctx) {
     // Keep the primary CTA available above the section tabs.
     const cta = summary?.querySelector('.mobile-detail-cta');
     if (cta) top?.append(cta);
-    for (const row of panels.episodes.querySelectorAll('.ep-row')) {
-      const part = a.seasons.find((s) => s.id === row.dataset.seasonEp);
-      const metadata = part?.episodes?.find((e) => e.number === Number(row.dataset.ep));
-      const image = ctx.poster(metadata?.image || '');
-      if (image)
-        window.ATHTML.insertHTML(
-          row,
-          'afterbegin',
-          `<img class="mobile-episode-thumb" src="${esc(image)}" alt="" loading="lazy" referrerpolicy="no-referrer">`,
-        );
-    }
   }
   function preview(item) {
     if (!phone.matches || !item) return;

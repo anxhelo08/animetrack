@@ -265,12 +265,18 @@ export function createProductExperience(ctx) {
       $('catalog-state').textContent = `Asnjë rezultat për “${query}”`;
     }
   }
+  function detailNext(a) {
+    const pos = window.ATResume123.resolve(a, ctx.state().history, ctx.released);
+    if (pos?.reason === 'next' || pos?.reason === 'first')
+      return { season: a.seasons.find((s) => s.id === pos.seasonId), n: pos.episode };
+    return ctx.nextEpisode(a);
+  }
   function detail(id) {
     const root = $('detail-body'),
       a = ctx.state()?.anime?.find((x) => x.id === id);
     if (!root || !a) return;
     root.querySelector('.product-progress')?.remove();
-    const next = ctx.nextEpisode(a),
+    const next = detailNext(a),
       movie = ctx.isMovie(a),
       n = ctx.count(a),
       total = ctx.releasedTotal(a),
@@ -308,7 +314,7 @@ export function createProductExperience(ctx) {
       node.before(box);
       box.append(heading, node);
     }
-    mobile.detail(id);
+    mobile.detail(id, next);
     // Reserve the final position before either optional module resolves.
     // The two requests can complete in either order, including after a tab change.
     for (const [key, tab, label] of [
@@ -460,7 +466,7 @@ export function createProductExperience(ctx) {
       if (action === 'retry-search') ctx.searchOnline(searchQuery, { retry: true });
       if (action === 'resume') {
         const a = ctx.state().anime.find((x) => x.id === button.dataset.id),
-          next = a && ctx.nextEpisode(a);
+          next = a && detailNext(a);
         if (next) ctx.openEpisode(a.id, next.season.id, next.n);
       }
       if (action === 'guide-open') {

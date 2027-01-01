@@ -222,10 +222,18 @@ export async function searchReadingCatalog(
 }
 async function refreshPrimaryCatalog(row, signal) {
   if (row.source === 'mangadex' && uuid(row.sourceId)) {
-    const result = await catalogJSON('https://api.mangadex.org/manga/' + row.sourceId, { signal });
+    const result = await catalogJSON(
+      'https://api.mangadex.org/manga/' + row.sourceId + '?includes[]=cover_art',
+      { signal },
+    );
     if (!result.data?.id) throw Error('Katalogu nuk u përgjigj.');
     const item = mangaDexItem(result.data);
-    return { publicationStatus: item.publicationStatus, totalChapters: 0, totalVolumes: 0 };
+    return {
+      ...(item.cover && { cover: item.cover }),
+      publicationStatus: item.publicationStatus,
+      totalChapters: 0,
+      totalVolumes: 0,
+    };
   }
   if (!/^\d+$/.test(row.sourceId)) throw Error('Titull pa burim.');
   if (row.source === 'jikan') {
@@ -235,6 +243,7 @@ async function refreshPrimaryCatalog(row, signal) {
     return {
       totalChapters: item.totalChapters,
       totalVolumes: item.totalVolumes,
+      ...(item.cover && { cover: item.cover }),
       publicationStatus: item.publicationStatus,
     };
   }
@@ -243,13 +252,15 @@ async function refreshPrimaryCatalog(row, signal) {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      query: 'query ReadingUpdates($id:Int!){Media(id:$id,type:MANGA){chapters volumes status}}',
+      query:
+        'query ReadingUpdates($id:Int!){Media(id:$id,type:MANGA){chapters volumes status coverImage{extraLarge large}}}',
       variables: { id: Number(row.sourceId) },
     }),
   });
   const item = result.data?.Media;
   if (!item) throw Error('Katalogu nuk u përgjigj.');
   return {
+    ...(item.coverImage && { cover: item.coverImage.extraLarge || item.coverImage.large }),
     totalChapters: item.chapters || 0,
     totalVolumes: item.volumes || 0,
     publicationStatus: item.status || '',
@@ -368,6 +379,7 @@ export async function refreshReadingCatalog(row, signal) {
       return {
         totalChapters: item.totalChapters,
         publicationStatus: item.publicationStatus,
+        ...(item.cover && { cover: item.cover }),
         chapterSource: 'MangaUpdates',
         mangaUpdatesId: item.mangaUpdatesId,
       };

@@ -192,3 +192,13 @@ it('an unavailable chapter count stays unknown even when personal progress is kn
   expect(input.totalChapters).toBe(0);
   expect(input.chaptersRead).toEqual([1, 2, 3]);
 });
+it('fills missing covers only with safe URLs and retains custom manga artwork', async () => {
+  const { applyReadingUpdate } = await import('../../src/core/reading-model.js');
+  const input = row({ cover: '' });
+  applyReadingUpdate(input, { cover: 'javascript:invalid' });
+  expect(input.cover).toBe('');
+  applyReadingUpdate(input, { cover: 'https://example.org/cover.jpg' });
+  expect(input.cover).toBe('https://example.org/cover.jpg');
+  applyReadingUpdate(input, { cover: 'https://example.org/other.jpg' });
+  expect(input.cover).toBe('https://example.org/cover.jpg');
+});
