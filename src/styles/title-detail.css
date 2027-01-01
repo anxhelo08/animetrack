@@ -306,6 +306,7 @@ body.at-ios-enabled
   margin: 16px 0 8px;
 }
 #detail-body.mobile-detail .season-scroller.at131-legacy-tabs {
+  opacity: 1;
   margin: 0;
 }
 #detail-body.mobile-detail .season-scroller .season-tab:not([hidden]) {
@@ -340,7 +341,6 @@ body.at-ios-enabled
   }
   @keyframes title-reveal {
     from {
-      opacity: 0.55;
       transform: translateY(4px);
     }
   }
