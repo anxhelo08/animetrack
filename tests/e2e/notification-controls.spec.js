@@ -47,7 +47,7 @@ test('notification bulk controls persist without marking chapters as read, and o
   ).toBe(2);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: info.outputPath('notification-controls.png'), fullPage: true });
-  await page.locator('[data-pro-action="notification-open"]').first().click();
+  await page.locator('#pro-content [data-pro-action="notification-open"]').first().click();
   await expect(page.locator('#reading-detail-title')).toHaveText('Manhwa notices');
   await page.reload();
   await page.waitForFunction(() => !document.body.classList.contains('account-booting'));

@@ -125,6 +125,20 @@ test('news loads on demand with skeletons, filters stable cards, loads more and 
   expect(errors).toEqual([]);
 });
 
+test('a failed news module can be retried after the browser caches the failed URL', async ({
+  page,
+}, info) => {
+  await openFixture(page);
+  await page.route('**/api/news', (route) => route.fulfill({ json: [] }));
+  await page.route('**/assets/news.*.js', (route) => route.abort('failed'));
+  if (info.project.name.startsWith('iphone'))
+    await page.locator('[data-mobile-nav="explore"]').click();
+  else await page.locator('#explore-nav').click();
+  await page.locator('#pro-nav-news').click();
+  await page.locator('[data-feature-retry="news"]').click();
+  await expect(page.locator('.news-state')).toContainText('Asnjë histori');
+});
+
 test('news handles network errors and retry, with a valid empty state', async ({ page }, info) => {
   await openFixture(page);
   let failed = true;
@@ -137,7 +151,10 @@ test('news handles network errors and retry, with a valid empty state', async ({
   await expect(page.locator('.news-state')).toContainText('Lajmet po bëjnë një pushim');
   await audit(page);
   failed = false;
-  await page.getByRole('button', { name: 'Provo përsëri', exact: true }).click();
+  await page
+    .locator('.anime-news')
+    .getByRole('button', { name: 'Provo përsëri', exact: true })
+    .click();
   await expect(page.locator('.news-state')).toContainText('Asnjë histori');
   await expect(page.locator('.news-count')).toHaveText('0 lajme');
 });
