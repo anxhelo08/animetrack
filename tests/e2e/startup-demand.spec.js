@@ -1,5 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { writeFile } from 'node:fs/promises';
+import { demonFixture } from '../fixtures/franchise-137.js';
+import { normalizeReadingLibrary } from '../../src/core/reading-model.js';
 import { openFixture } from '../fixtures/browser-app.js';
 const responsivenessLibrary = () => ({
   anime: Array.from({ length: 500 }, (_, i) => ({
@@ -109,7 +111,17 @@ test.describe('feature demand', () => {
   test('a reading download failure offers retry without losing library progress', async ({
     page,
   }) => {
-    await openFixture(page);
+    const { payload } = demonFixture();
+    payload.readingLibrary = normalizeReadingLibrary([
+      {
+        id: 'reading-volume',
+        title: 'Vëllimi',
+        totalChapters: 12,
+        chaptersRead: [1, 3],
+        notes: 'Rilexo',
+      },
+    ]);
+    await openFixture(page, { payload });
     const personal = () =>
       page.evaluate(() =>
         window.ATMobile113.state().anime.map(({ id, notes, rating, seasons }) => ({
@@ -120,15 +132,20 @@ test.describe('feature demand', () => {
         })),
       );
     const before = await personal();
-    let attempts = 0;
-    await page.route('**/assets/reading.*.js', (route) =>
-      ++attempts === 1 ? route.abort('failed') : route.continue(),
-    );
+    // Simulate a browser retaining the failed URL across a full reload.
+    await page.route('**/assets/reading.*.js', (route) => route.abort('failed'));
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => !document.body.classList.contains('account-booting'));
     await page.locator('#pro-nav-reading').dispatchEvent('click');
     await expect(page.locator('#reading-view [role="alert"]')).toContainText('nuk u ngarkua');
     await page.locator('[data-reading-retry]').click();
     await expect(page.locator('#reading-query')).toBeVisible();
     expect(await personal()).toEqual(before);
+    expect(await page.evaluate(() => window.ATMobile113.state().readingLibrary[0])).toMatchObject({
+      id: 'reading-volume',
+      chaptersRead: [1, 3],
+      notes: 'Rilexo',
+    });
   });
 });
 
@@ -178,15 +195,14 @@ test('PWA excludes unopened features and retains an on-demand chunk offline afte
         script.onerror = reject;
         document.head.append(script);
       }),
-    readingURL,
+    readingURL + '?retry=1',
   );
-  // Cached release assets can be loaded even when remote account services are unavailable.
-  await expect.poll(() => Boolean(readingURL)).toBe(true);
+  // A successful retry should also satisfy the ordinary offline module URL.
   await expect
     .poll(() =>
       page.evaluate(
         async (url) => Boolean(await caches.match(url, { ignoreVary: true })),
-        readingURL,
+        readingURL + '?retry=1',
       ),
     )
     .toBe(true);

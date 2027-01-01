@@ -10,14 +10,14 @@ import {createProductExperience} from './product-experience.js';
 import { createHomeSpotlight, dayNumber } from './home-spotlight.js';
 import { createDeferredModule } from '../core/deferred-module.js';
 import { createLazyReading } from './lazy-reading.js';
-import { retryFeature, restoreFeatureRetry } from './feature-retry.js';
+import { importFeature, retryFeature, restoreFeatureRetry } from './feature-retry.js';
 /* Modular extension for AnimeTrack; loaded after all feature modules. */
 export function createFeatures(ctx){
  const $=ctx.el,esc=ctx.esc;
  let active='',installPrompt=null,liveBusy=false,liveLastCheck=0,liveTimer=null,noticeTimer=null,pwaRegistration=null,pwaUpdater=null,updateRequested=false;
  let achievementsOwner='',achievementsKnown=null;const homeMarkup=new WeakMap();
  let spotlight=null,newsController=null,newsHost=null;
- const loadNews=createDeferredModule(()=>import('./news.js'));
+ const loadNews=createDeferredModule(()=>importFeature('news',()=>import('./news.js')));
  const loadConnected=createDeferredModule(()=>import('./connected-features.js'));let connected=null,connectedLoading=false;
  function attachConnected(){if(!['collections','calendar','sync'].includes(active))return;if(connected){connected.attach(active,$('pro-content'));return}if(connectedLoading)return;connectedLoading=true;void loadConnected().then(m=>{connected=m.createConnectedFeatures(ctx);connected.attach(active,$('pro-content'))}).catch(()=>ctx.toast('Rihap seksionin.')).finally(()=>{connectedLoading=false})}
  document.addEventListener('click',e=>{if(e.target.closest('[data-save-library-filter]')){ctx.pendingLibraryRules=ctx.currentLibraryRules?.();ctx.navigate('collections')}});
@@ -248,10 +248,11 @@ export function createFeatures(ctx){
   window.addEventListener('online',()=>void refreshLive(false));
   window.addEventListener('focus',()=>void refreshLive(false));
   createVisibleScheduler(async()=>{if(ctx.user()){await reading.refreshBackground();return modules.notifications.refresh()}},{interval:5*60000});
-  trackAchievements(false);renderHome();
+  trackAchievements(false);
   await new Promise(resolve=>setTimeout(resolve,0));
   if(ctx.user())void modules.recommendations.refresh(false);
-  product?.mount();
+  product.mount();
+  renderHome();
   if($('mobile-home')&&$('home-anime-pulse'))$('mobile-home').before($('home-anime-pulse'));
  }
  let diaryLoading=null;

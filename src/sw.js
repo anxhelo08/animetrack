@@ -30,15 +30,18 @@ registerRoute(
 // Keep public hashed assets for older open tabs after another tab updates.
 registerRoute(
   ({request,url})=>url.origin===self.location.origin && ['script','style'].includes(request.destination) && /^\/assets\/[^/]+\.[\w-]+\.(?:js|css)$/.test(url.pathname),
-  async ({request})=>{
+  async ({request,url})=>{
+    // Only the optional build modules can be recovered from a retry URL.
+    // Preserve the original request headers for responses with Vary: Origin.
+    const recovered=!url.search&&/^\/assets\/(reading|news)\.[\w-]+\.js$/.test(url.pathname);
     for(const name of (await caches.keys()).reverse()) {
       if(!name.startsWith('animetrack-shell-')&&!name.startsWith('workbox-precache-'))continue;
-      const response=await (await caches.open(name)).match(request);
+      const response=await (await caches.open(name)).match(request,{ignoreSearch:recovered});
       if(response)return response;
     }
     const response=await fetch(request);
     // On-demand feature chunks become available offline after their first use.
-    if(response.ok){
+    if(response.ok&&(!url.search||url.search==='?retry=1')){
       const cache=await caches.open(cacheName);
       try{await cache.put(request,response.clone())}catch{/* Storage pressure must not block the feature. */}
     }

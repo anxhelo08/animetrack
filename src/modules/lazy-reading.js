@@ -1,10 +1,10 @@
 import { createDeferredModule } from '../core/deferred-module.js';
 import { refreshReadingChecks } from './reading-background.js';
-import { retryFeature } from './feature-retry.js';
+import { importFeature, retryFeature } from './feature-retry.js';
 
 export function createLazyReading(
   ctx,
-  importModule = () => import('./reading.js'),
+  importModule = () => importFeature('reading', () => import('./reading.js')),
   retry = () => retryFeature(ctx, 'reading'),
 ) {
   let instance,

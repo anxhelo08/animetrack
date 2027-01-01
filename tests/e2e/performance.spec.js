@@ -191,6 +191,8 @@ test('rapid mobile navigation preserves styles, cached cards and progress with 1
     payload: { anime, history: [], preferences: {} },
     owner: 'mobile-speed',
   });
+  await expect(page.locator('#mobile-home')).toBeVisible();
+  await expect(page.locator('#at-iphone-feed > *')).toHaveCount(0);
   await expect
     .poll(() => page.evaluate(() => document.body.classList.contains('at-live-checking')))
     .toBe(false);
