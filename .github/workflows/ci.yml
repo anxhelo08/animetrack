@@ -113,6 +113,14 @@ jobs:
         run: npx playwright install --with-deps ${{ matrix.browser }}
       - name: Run Playwright Test
         run: npx playwright test --project=${{ matrix.project }}
+      - name: Save visual diffs separately from browser traces
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: visual-diffs-${{ matrix.project }}
+          path: test-results/**/library-*.png
+          if-no-files-found: ignore
+          retention-days: 7
       - uses: actions/upload-artifact@v4
         if: always()
         with:
