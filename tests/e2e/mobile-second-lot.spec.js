@@ -62,7 +62,7 @@ test('active and planned titles stay visible as destinations while filtering and
     await page.setViewportSize({ width: 320, height: 844 });
   await openFixture(page, { payload: data() });
   await library(page, info);
-  const before = await page.evaluate(() => JSON.stringify(window.ATMobile113.state()));
+  const before = await page.evaluate(() => window.ATMobile113.state());
   const active = page.locator('#library-status-strip [data-filter="all"]'),
     planned = page.locator('#library-status-strip [data-filter="planning"]');
   await expect(active).toContainText('Aktive 2');
@@ -93,7 +93,7 @@ test('active and planned titles stay visible as destinations while filtering and
   await expect(tools.locator('#at116-import')).toBeVisible();
   await expect(active).toBeVisible();
   await expect(planned).toBeVisible();
-  expect(await page.evaluate(() => JSON.stringify(window.ATMobile113.state()))).toBe(before);
+  expect(await page.evaluate(() => window.ATMobile113.state())).toStrictEqual(before);
   await tools.locator('summary').click();
   await audit(page);
   await page.screenshot({ path: info.outputPath('library-destinations.png'), fullPage: true });

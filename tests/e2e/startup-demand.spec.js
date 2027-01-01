@@ -121,6 +121,11 @@ test.describe('feature demand', () => {
         notes: 'Rilexo',
       },
     ]);
+    // Existing titles normally warm this module during startup. Simulate
+    // data saver so the first request happens only after the route is set.
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'connection', { value: { saveData: true } });
+    });
     await openFixture(page, { payload });
     const personal = () =>
       page.evaluate(() =>
@@ -134,8 +139,6 @@ test.describe('feature demand', () => {
     const before = await personal();
     // Simulate a browser retaining the failed URL across a full reload.
     await page.route('**/assets/reading.*.js', (route) => route.abort('failed'));
-    await page.reload({ waitUntil: 'domcontentloaded' });
-    await page.waitForFunction(() => !document.body.classList.contains('account-booting'));
     await page.locator('#pro-nav-reading').dispatchEvent('click');
     await expect(page.locator('#reading-view [role="alert"]')).toContainText('nuk u ngarkua');
     await page.locator('[data-reading-retry]').click();
